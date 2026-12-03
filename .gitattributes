@@ -1,0 +1,4 @@
+# Always store and check out text files with LF endings, regardless of each
+# user's core.autocrlf setting (a global autocrlf=true on Linux would
+# otherwise give scripts CRLF endings and break their shebang lines).
+* text=auto eol=lf

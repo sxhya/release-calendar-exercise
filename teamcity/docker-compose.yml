@@ -1,0 +1,36 @@
+# TeamCity server + one Linux build agent.
+#
+#   cd teamcity && docker compose up -d      # start
+#   docker compose logs -f teamcity-server   # follow server log
+#   docker compose down                      # stop (data in ./data is kept)
+#
+# UI: http://localhost:8111
+#
+# Both images run as uid 1000, which matches the host user, so the bind-mounted
+# ./data and ./logs directories stay owned by you. Create them before the first
+# start, otherwise Docker creates them as root and the containers can't write.
+name: teamcity
+
+services:
+  teamcity-server:
+    image: jetbrains/teamcity-server:2026.2.3
+    container_name: teamcity-server
+    ports:
+      - "127.0.0.1:8111:8111"   # localhost only; remove "127.0.0.1:" to expose on the LAN
+    environment:
+      TEAMCITY_SERVER_MEM_OPTS: "-Xmx2g"
+    volumes:
+      - ./data/server:/data/teamcity_server/datadir
+      - ./logs/server:/opt/teamcity/logs
+
+  teamcity-agent-1:
+    image: jetbrains/teamcity-agent:2026.2.3
+    container_name: teamcity-agent-1
+    depends_on:
+      - teamcity-server
+    environment:
+      SERVER_URL: "http://teamcity-server:8111"
+      AGENT_NAME: "agent-1"
+    volumes:
+      # Keeps the agent's identity/auth token across container re-creation.
+      - ./data/agent-conf:/data/teamcity_agent/conf

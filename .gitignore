@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# TeamCity runtime state: database, caches, build artifacts, agent auth token.
+# Recreate the empty dirs before the first `docker compose up` (see teamcity/docker-compose.yml).
+teamcity/data/
+teamcity/logs/
+
+# Credentials. The Google service-account key lives in ~/.config/release-sync/ and must never be committed.
+*.pem
+*.p12
+*.pfx
+.env
+service-account*.json
+release-sync-test-*.json
