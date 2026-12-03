@@ -138,6 +138,8 @@ The PR build could also show the calendar changes a pull request would cause. Fo
 
 ## Actions only you can do
 
+The TeamCity steps (A1, A2, the TeamCity token for me, and A3) are described click by click in [teamcity-setup.md](teamcity-setup.md).
+
 | # | Action | Notes |
 | --- | --- | --- |
 | A1 | Finish the TeamCity first-start wizard at http://localhost:8111 | It includes accepting the JetBrains license, which is a legal agreement in your name. Database: the internal one is fine for this sandbox; say if you want PostgreSQL, and I'll add it to the compose file first. Then create the admin account. |
