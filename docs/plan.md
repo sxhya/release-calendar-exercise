@@ -155,6 +155,7 @@ Two constraints of the local setup:
 
 Properties:
 
+- **Adoption on the first run:** the converter records which existing event each milestone came from. The first sync writes its key into those events instead of deleting and recreating them, so subscribers don't see every event disappear and reappear. See `sample/planted-problems.md` for the expected first-run plan: 0 creates, 11 updates, 4 deletes.
 - **Idempotent:** the plan is computed from the full current state, so a second run produces an empty plan. This is tested with an in-memory fake calendar, and live by running it twice against the test calendar.
 - **Safeguards:**
   - The sync refuses to run if validation fails.

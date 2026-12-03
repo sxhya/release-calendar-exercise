@@ -2,3 +2,7 @@
 # user's core.autocrlf setting (a global autocrlf=true on Linux would
 # otherwise give scripts CRLF endings and break their shebang lines).
 * text=auto eol=lf
+
+# iCalendar files must use CRLF line endings (RFC 5545): store and check them out
+# exactly as they are, with no line-ending conversion in either direction.
+*.ics -text

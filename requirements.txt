@@ -1,0 +1,5 @@
+# Pinned runtime dependencies.
+#   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+google-api-python-client==2.202.0
+google-auth==2.63.2
+icalendar==7.3.2
