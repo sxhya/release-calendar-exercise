@@ -15,3 +15,7 @@ teamcity/logs/
 .env
 service-account*.json
 release-sync-test-*.json
+
+# Local editor/OS files
+.DS_Store
+.idea/
