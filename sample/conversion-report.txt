@@ -1,0 +1,28 @@
+Converted sample/calendar-export.ics: 11 milestone(s) for 2 product(s).
+
+Reviewed fixes applied (from the fixes file):
+  - 2027-02-04  "Beta Studio 2072.1 EAP 2": Beta Studio 2072.1 EAP 2 -> Beta Studio 2027.1 EAP 2. Why: Transposed digits. The event is on 2027-02-04, between Beta Studio 2027.1 EAP 1 (01-21) and EAP 3 (02-18), and 2027.1 has no other EAP 2.
+  - 2026-12-08  "Alpha IDE 2026.3 Release": Alpha IDE 2026.3 Release -> Beta Studio 2026.3 Release. Why: Copied from Alpha's release event and never renamed. Its description says "Beta Studio 2026.3 GA" and links to Beta's release notes. To be confirmed by Beta Studio's release manager.
+
+Skipped EAPs (dropped; the skip rule renumbers later EAPs):
+  - 2027-02-16  "SKIPPED: Alpha IDE 2027.1 EAP 3": No EAP this week: we are stabilizing the new indexer.
+
+Renumbered by the skip rule:
+  - 2027-03-02  Alpha IDE 2027.1 EAP 4 becomes EAP 3
+
+Titles normalized:
+  - "[Beta Studio] 2027.1 EAP #1" -> "Beta Studio 2027.1 EAP 1"
+  - "Alpha 2027.1 EAP2" -> "Alpha IDE 2027.1 EAP 2"
+  - "beta studio 2027.1 eap 4" -> "Beta Studio 2027.1 EAP 4"
+  - "Beta Studio 2027.1 – Release" -> "Beta Studio 2027.1 Release"
+
+Timed events made all-day:
+  - 2027-01-21  "[Beta Studio] 2027.1 EAP #1"
+
+Not milestones (the sync will delete them):
+  - 2026-11-02  "Release sync" (recurring event)
+  - 2026-12-17  "Alpha IDE 2026.3 retro" (not an EAP or release title)
+  - 2026-12-24  "Office closed" (not an EAP or release title)
+
+Freeze dates:
+  - The export has no freeze dates. They were set 2 working days before each EAP and 5 before each release, and must be confirmed by the product owners.

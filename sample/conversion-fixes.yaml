@@ -1,0 +1,38 @@
+# Input for `python -m release_calendar convert`: which products exist, how their
+# names are written in the old calendar, and corrections a person has reviewed.
+#
+# The converter never guesses. Every correction below names the source event by its
+# UID and says why, so the review of the conversion is a review of this file.
+# Without this file's fixes (`convert --no-fixes`) the result fails validation with
+# one error per planted problem; see sample/planted-problems.md.
+
+timezone: Europe/Berlin
+
+products:
+  - id: alpha
+    name: Alpha IDE
+    aliases: [Alpha]
+  - id: beta
+    name: Beta Studio
+
+# The old calendar has no freeze dates. Proposed convention, to be confirmed by
+# each product's release manager (decision D4). Working days are Monday to Friday.
+freeze_convention:
+  eap_working_days: 2
+  release_working_days: 5
+
+fixes:
+  - uid: 2m5e9s1dq8h4v0ck7tb3ngr6lu@google.com
+    title: Beta Studio 2072.1 EAP 2
+    set: {version: "2027.1"}
+    why: >-
+      Transposed digits. The event is on 2027-02-04, between Beta Studio 2027.1
+      EAP 1 (01-21) and EAP 3 (02-18), and 2027.1 has no other EAP 2.
+
+  - uid: 1p0d8s5e3u7j2b9k6lm4ahc0rg@google.com
+    title: Alpha IDE 2026.3 Release (the second one)
+    set: {product: beta}
+    why: >-
+      Copied from Alpha's release event and never renamed. Its description says
+      "Beta Studio 2026.3 GA" and links to Beta's release notes. To be confirmed
+      by Beta Studio's release manager.

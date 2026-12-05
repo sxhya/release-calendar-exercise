@@ -1,0 +1,14 @@
+# Which existing calendar event each milestone came from (milestone key: event UID).
+# Used once, by the first sync at cutover (`sync --adopt <this file>`): those events are
+# updated in place instead of being deleted and recreated, so links and subscriptions keep working.
+alpha/2026.3/release: 4k7rq2m9c1fh8v0t3gq6nbe5os@google.com
+alpha/2027.1/eap1: 0b6vt3h8ma2qk5e9c1rs7lgd4p@google.com
+alpha/2027.1/eap2: 5hq8c2v7ko0n3tb6r9e1mj4ds8@google.com
+alpha/2027.1/eap3: 0e4hm7c1rq6v3kt9b2sn8dj5ou@google.com
+alpha/2027.1/release: 1du5k8q2ct7m4hr0e9vb6jn3sg@google.com
+beta/2026.3/release: 1p0d8s5e3u7j2b9k6lm4ahc0rg@google.com
+beta/2027.1/eap1: 9fj3n6r0bt5d8kq2m7c4ve1sh0@google.com
+beta/2027.1/eap2: 2m5e9s1dq8h4v0ck7tb3ngr6lu@google.com
+beta/2027.1/eap3: 3sv6b0m4kd9h2qn8e1tc5jr7ga@google.com
+beta/2027.1/eap4: 7lb2r5d9sh3n0ve6kq1tm4cg8o@google.com
+beta/2027.1/release: 9ac3s6h1vm8q2tk5e0dr7lb4nj@google.com

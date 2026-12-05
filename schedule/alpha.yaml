@@ -1,0 +1,24 @@
+# Alpha IDE: EAP and release schedule. This file is the single source of truth;
+# the release calendar is generated from it. Change it by pull request.
+# Format, rules and FAQ (moving, skipping, adding): docs/format.md
+product: alpha
+name: Alpha IDE
+versions:
+  - version: "2026.3"
+    release:
+      freeze: 2026-12-01
+      date: 2026-12-08
+      note: |
+        Release notes: https://wiki.example.com/alpha/2026.3
+        Go/no-go meeting the day before.
+
+  - version: "2027.1"
+    eaps:
+      - {n: 1, freeze: 2027-01-15, date: 2027-01-19}
+      - {n: 2, freeze: 2027-01-29, date: 2027-02-02}
+      - {n: 3, freeze: 2027-02-26, date: 2027-03-02}
+    release:
+      freeze: 2027-03-23
+      date: 2027-03-30
+      note: |
+        Target date. Confirm at the 2027.1 kickoff.
