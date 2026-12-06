@@ -8,6 +8,7 @@ The release schedule moves from a hand-edited Google Calendar into this reposito
 | 1 | Schedule format; the sample calendar converted into it | [docs/1-schedule.md](docs/1-schedule.md) |
 | 2 | Business-rule checks; TeamCity build that blocks bad pull requests | [docs/2-quality-gate.md](docs/2-quality-gate.md) |
 | 3 | Idempotent one-way sync to Google Calendar, with a dry run | [docs/3-sync.md](docs/3-sync.md) |
+| 4 | Cutover plan: timing, steps, rollback, communication, risks | [docs/4-cutover.md](docs/4-cutover.md) |
 
 ## Setup
 
