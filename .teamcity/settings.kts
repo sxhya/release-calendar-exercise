@@ -43,6 +43,9 @@ project {
     params {
         password("env.RELEASE_SYNC_KEY_JSON", Secrets.calendarKey, display = ParameterDisplay.HIDDEN)
         password("env.RELEASE_SYNC_CALENDAR_ID", Secrets.calendarId, display = ParameterDisplay.HIDDEN)
+        // The commit status publisher doesn't resolve a credentialsJSON reference in its own settings,
+        // but it does resolve a %parameter% that holds one.
+        password("github.token", Secrets.githubToken, display = ParameterDisplay.HIDDEN)
     }
 }
 
@@ -136,7 +139,7 @@ object Validate : BuildType({
             vcsRootExtId = "${Repo.id}"
             publisher = github {
                 githubUrl = "https://api.github.com"
-                authType = vcsRoot()   // the VCS root's GitHub token; it needs "Commit statuses: write"
+                authType = personalToken { token = "%github.token%" }   // see github.token above
             }
         }
         xmlReport {
