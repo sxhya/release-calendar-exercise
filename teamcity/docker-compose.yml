@@ -1,0 +1,28 @@
+# TeamCity server and one Linux build agent. UI: http://localhost:8111
+#
+#   mkdir -p data/server data/agent-conf logs/server   # before the first start
+#   docker compose up -d
+name: teamcity
+
+services:
+  teamcity-server:
+    image: jetbrains/teamcity-server:2026.2.3
+    container_name: teamcity-server
+    ports:
+      - "127.0.0.1:8111:8111"
+    environment:
+      TEAMCITY_SERVER_MEM_OPTS: "-Xmx2g"
+    volumes:
+      - ./data/server:/data/teamcity_server/datadir
+      - ./logs/server:/opt/teamcity/logs
+
+  teamcity-agent-1:
+    image: jetbrains/teamcity-agent:2026.2.3
+    container_name: teamcity-agent-1
+    depends_on:
+      - teamcity-server
+    environment:
+      SERVER_URL: "http://teamcity-server:8111"
+      AGENT_NAME: "agent-1"
+    volumes:
+      - ./data/agent-conf:/data/teamcity_agent/conf   # keeps the agent's authorization

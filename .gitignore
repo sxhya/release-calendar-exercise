@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.idea/
+
+# TeamCity runtime state (database, caches, encryption key).
+teamcity/data/
+teamcity/logs/
+.teamcity/target/
+
+# Credentials live in ~/.config/release-sync/, never in the repository.
+*.pem
+*.p12
+.env
+service-account*.json
+release-sync-test-*.json
