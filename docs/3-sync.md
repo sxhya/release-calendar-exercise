@@ -4,7 +4,7 @@
 python -m release_calendar.sync [--apply] [--calendar ID] [--key key.json] [--adopt sample/adoption.yaml] [--max-deletes 5]
 ```
 
-The sync makes the calendar match the schedule exactly. Without `--apply` it only prints the plan. The calendar ID and key can also come from `RELEASE_SYNC_CALENDAR_ID` and `RELEASE_SYNC_KEY_FILE` / `RELEASE_SYNC_KEY_JSON`.
+The sync makes the calendar match the schedule exactly. Without `--apply` it only prints the plan. The calendar ID and key can also come from `RELEASE_SYNC_CALENDAR_ID` and `RELEASE_SYNC_KEY_FILE` / `RELEASE_SYNC_KEY_JSON`. Each event links to its product's file on GitHub; the link is built from the `origin` remote, and `--source-url` or `RELEASE_SYNC_SOURCE_URL` override it.
 
 ## How it works
 

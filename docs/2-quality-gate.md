@@ -55,11 +55,13 @@ Because of the typo, the check reports the cause once, with a suggestion, and sk
 4. It runs `validate --teamcity --base-ref origin/main`, even if the unit tests failed. Each rule appears as a TeamCity test, and a failed rule shows its messages. This is the only step that judges `schedule/`.
 5. It reports `success` or `failure` to GitHub. This step always runs.
 
-TeamCity's Commit Status Publisher got 401 from GitHub in this setup, so `ci/github_status.py` posts the commit status from the build itself. Its context is `TeamCity / Validate`.
+TeamCity's Commit Status Publisher got 401 from GitHub in this setup, so `ci/github_status.py` posts the commit status from the build itself. Its context is `TeamCity / Validate`. It takes the repository from the TeamCity Git root's URL and the build's link from TeamCity's REST API, so nothing in it names this repository or server.
 
 ### Done by hand
 
 1. **Project:** create a project from the repository URL with the GitHub token, then turn on **Versioned Settings**: synchronized, settings format Kotlin, use settings from VCS, sandbox mode.
+   - In a fork, set the context parameter `repoUrl` to the fork's URL under **Versioned Settings → Context Parameters**. It is the only place where `settings.kts` names the repository, and it defaults to this one.
+   - With a project ID other than `ReleaseCalendar`, set `TEAMCITY_PROJECT` for the demo scripts.
 2. **Token:** store the GitHub token in TeamCity under **Versioned Settings → Tokens**. `settings.kts` refers to it as `credentialsJSON:<uuid>`. Tokens created before versioned settings is turned on don't resolve.
 3. **Branch protection on `main`** (GitHub, on a public repository):
    - require a pull request (0 approvals);

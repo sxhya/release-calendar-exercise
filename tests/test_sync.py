@@ -3,6 +3,7 @@ import copy
 import datetime as dt
 import io
 import itertools
+import subprocess
 
 import icalendar
 import pytest
@@ -257,3 +258,20 @@ def test_cli_refuses_an_invalid_or_empty_schedule(tmp_path, monkeypatch, capsys)
     monkeypatch.chdir(tmp_path)
     assert sync.main(["--calendar", "unused"]) == 2
     assert "Refusing to sync" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("remote, expected", [
+    ("https://github.com/owner/repo.git", "https://github.com/owner/repo/blob/main/schedule"),
+    ("git@github.com:owner/repo.git", "https://github.com/owner/repo/blob/main/schedule"),
+    ("https://example.com/owner/repo.git", "schedule"),
+    (None, "schedule"),
+])
+def test_event_link_comes_from_the_git_remote(tmp_path, monkeypatch, remote, expected):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    if remote:
+        subprocess.run(["git", "-C", str(tmp_path), "remote", "add", "origin", remote], check=True)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("RELEASE_SYNC_SOURCE_URL", raising=False)
+    assert sync.default_source_url() == expected
+    monkeypatch.setenv("RELEASE_SYNC_SOURCE_URL", "https://elsewhere/schedule")
+    assert sync.default_source_url() == "https://elsewhere/schedule"

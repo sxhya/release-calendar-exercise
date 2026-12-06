@@ -31,7 +31,7 @@ TEAMCITY_TOKEN = CONFIG / "teamcity-token"
 ENV_FILE = CONFIG / "env"            # RELEASE_SYNC_KEY_FILE and RELEASE_SYNC_CALENDAR_ID
 
 TEAMCITY_URL = os.environ.get("TEAMCITY_URL", "http://localhost:8111")
-PROJECT = "ReleaseCalendar"
+PROJECT = os.environ.get("TEAMCITY_PROJECT", "ReleaseCalendar")   # the TeamCity project ID
 VALIDATE = f"{PROJECT}_Validate"
 SYNC = f"{PROJECT}_SyncCalendar"
 VCS_ROOT = f"{PROJECT}_Repo"

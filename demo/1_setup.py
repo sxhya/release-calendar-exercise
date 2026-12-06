@@ -140,7 +140,8 @@ def setup_teamcity(slug: str) -> None:
        Repository URL  https://github.com/{slug}.git
        Username        x-access-token
        Password        the GitHub token from step 1
-     Project name "Release Calendar", so that its ID is {PROJECT}.
+     Project ID {PROJECT}. For another ID, set TEAMCITY_PROJECT to it before running the demo scripts.
+     In a fork, also set the context parameter repoUrl in step 2 (.teamcity/settings.kts explains it).
   2. Project → Versioned Settings: Synchronization enabled, settings format Kotlin,
      "Use settings from VCS", sandbox mode. Apply, and import the settings from .teamcity.""")
         if not project_exists(tc):
