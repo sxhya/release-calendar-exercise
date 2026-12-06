@@ -28,9 +28,9 @@ version = "2026.2"
 // Secure-value references (TeamCity → project → Versioned Settings → Tokens). Kept in an object:
 // build configurations are objects too, and objects can't refer to top-level script values.
 object Secrets {
-    const val githubToken = "credentialsJSON:REMOVED-encrypted-token"
-    const val calendarKey = "credentialsJSON:REMOVED-encrypted-token"   // service-account key JSON
-    const val calendarId = "credentialsJSON:REMOVED-encrypted-token"     // Google Calendar ID
+    const val githubToken = "credentialsJSON:3d39fabd-7dd7-404b-b161-1e71fefc5b2d"
+    const val calendarKey = "credentialsJSON:039ee393-31de-4be2-8d1d-96ab4c7f2635"   // service-account key JSON
+    const val calendarId = "credentialsJSON:1558a61c-5a1f-4b09-82e2-03580acc9ce4"     // Google Calendar ID
 }
 
 project {
@@ -47,7 +47,7 @@ project {
 }
 
 object Repo : GitVcsRoot({
-    id("ReleaseCalendar_GitHub")
+    id("Repo")   // TeamCity prefixes it with the project ID: ReleaseCalendar_Repo
     name = "release-calendar-exercise (GitHub)"
     url = "https://github.com/sxhya/release-calendar-exercise.git"
     branch = "refs/heads/main"
