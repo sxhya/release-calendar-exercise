@@ -1,7 +1,7 @@
 import datetime as dt
 
 import pytest
-from conftest import ROOT
+from conftest import CONVERTED, ROOT
 
 from release_calendar import convert
 
@@ -9,10 +9,10 @@ ICS = ROOT / "sample" / "calendar-export.ics"
 FIXES = ROOT / "sample" / "conversion-fixes.yaml"
 
 
-def test_conversion_reproduces_committed_files(tmp_path):
+def test_conversion_output_is_unchanged(tmp_path):
     convert.run(ICS, FIXES, tmp_path / "schedule", tmp_path / "adoption.yaml")
     for name in ("alpha.yaml", "beta.yaml"):
-        assert (tmp_path / "schedule" / name).read_text() == (ROOT / "schedule" / name).read_text()
+        assert (tmp_path / "schedule" / name).read_text() == (CONVERTED / name).read_text()
     assert (tmp_path / "adoption.yaml").read_text() == (ROOT / "sample" / "adoption.yaml").read_text()
 
 

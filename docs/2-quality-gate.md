@@ -51,8 +51,8 @@ Because of the typo, the check reports the cause once, with a suggestion, and sk
 
 1. It reports `pending` to GitHub.
 2. It creates a venv and installs `requirements.txt`.
-3. It runs the unit tests. They show up on the build's Tests tab.
-4. It runs `validate --teamcity --base-ref origin/main`. Each rule appears as a TeamCity test, and a failed rule shows its messages.
+3. It runs the unit tests. They show up on the build's Tests tab. They test the code on a frozen copy of the converted sample (`tests/data/converted/`), never on `schedule/`, so a schedule change can't break them.
+4. It runs `validate --teamcity --base-ref origin/main`, even if the unit tests failed. Each rule appears as a TeamCity test, and a failed rule shows its messages. This is the only step that judges `schedule/`.
 5. It reports `success` or `failure` to GitHub. This step always runs.
 
 TeamCity's Commit Status Publisher got 401 from GitHub in this setup, so `ci/github_status.py` posts the commit status from the build itself. Its context is `TeamCity / Validate`.

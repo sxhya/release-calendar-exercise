@@ -2,7 +2,7 @@ import datetime as dt
 import subprocess
 
 import pytest
-from conftest import ROOT, find, write
+from conftest import CONVERTED, ROOT, find, write
 
 from release_calendar import convert, model, validate
 
@@ -62,8 +62,8 @@ def test_baseline_is_clean(run):
     assert run(alpha(extra=NEXT)) == []
 
 
-def test_committed_schedule_passes():
-    assert check(ROOT / "schedule") == []
+def test_converted_sample_passes():
+    assert check(CONVERTED) == []
 
 
 def test_unfixed_conversion_has_exactly_the_three_planted_problems(tmp_path):
@@ -289,33 +289,33 @@ def test_history_not_checked_without_base(run):
     assert run(alpha(), today=dt.date(2027, 6, 1)) == []
 
 
-# The FAQ cases, applied to the committed schedule.
+# The FAQ cases, applied to the converted sample.
 
-COMMITTED_ALPHA = (ROOT / "schedule" / "alpha.yaml").read_text(encoding="utf-8")
+SAMPLE_ALPHA = (CONVERTED / "alpha.yaml").read_text(encoding="utf-8")
 EAP2 = "      - {n: 2, freeze: 2027-01-29, date: 2027-02-02}\n"
 EAP3 = "      - {n: 3, freeze: 2027-02-26, date: 2027-03-02}\n"
 
 
 def faq(run, text):
-    beta = (ROOT / "schedule" / "beta.yaml").read_text(encoding="utf-8")
-    return run({"alpha.yaml": text, "beta.yaml": beta}, base={"alpha.yaml": COMMITTED_ALPHA, "beta.yaml": beta})
+    beta = (CONVERTED / "beta.yaml").read_text(encoding="utf-8")
+    return run({"alpha.yaml": text, "beta.yaml": beta}, base={"alpha.yaml": SAMPLE_ALPHA, "beta.yaml": beta})
 
 
-def test_faq_committed_alpha_has_the_lines_we_edit():
-    assert EAP2 in COMMITTED_ALPHA and EAP3 in COMMITTED_ALPHA
+def test_faq_sample_alpha_has_the_lines_we_edit():
+    assert EAP2 in SAMPLE_ALPHA and EAP3 in SAMPLE_ALPHA
 
 
 def test_faq_skip_middle_eap_by_moving_dates(run):
-    text = COMMITTED_ALPHA.replace(EAP2, "      - {n: 2, freeze: 2027-02-26, date: 2027-03-02}\n").replace(EAP3, "")
+    text = SAMPLE_ALPHA.replace(EAP2, "      - {n: 2, freeze: 2027-02-26, date: 2027-03-02}\n").replace(EAP3, "")
     assert faq(run, text) == []
 
 
 def test_faq_skip_last_eap_by_deleting_it(run):
-    assert faq(run, COMMITTED_ALPHA.replace(EAP3, "")) == []
+    assert faq(run, SAMPLE_ALPHA.replace(EAP3, "")) == []
 
 
 def test_faq_deleting_a_middle_eap_is_rejected(run):
-    problems = faq(run, COMMITTED_ALPHA.replace(EAP2, ""))
+    problems = faq(run, SAMPLE_ALPHA.replace(EAP2, ""))
     [p] = errors(problems)
     assert p.rule == "eap-numbering" and p.message == "Alpha IDE 2027.1: EAP numbers jump from 1 to 3."
     assert "To skip an EAP, give it the dates of the next one" in p.hint

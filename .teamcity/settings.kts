@@ -98,6 +98,8 @@ object Validate : BuildType({
         }
         script {
             name = "Check the schedule"
+            // Also after failed unit tests, so the author always sees the per-rule result.
+            executionMode = BuildStep.ExecutionMode.RUN_ON_FAILURE
             scriptContent = """
                 set -eu
                 if ! git rev-parse -q --verify origin/main >/dev/null; then
