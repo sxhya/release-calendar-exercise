@@ -1,6 +1,6 @@
 # Demo scripts
 
-Run them from the repository root with the project's venv, in this order:
+Run them from the repository root, in this order. They switch to the project's `.venv` by themselves, so plain `python3` works.
 
 | Script | What it does | Changes |
 |---|---|---|
@@ -10,12 +10,13 @@ Run them from the repository root with the project's venv, in this order:
 | `demo/4_test_merge_gate.py` | Opens three pull requests: deleting a middle EAP, a release before the last EAP, and a correct FAQ skip. It waits for TeamCity, then checks that only the expected rule fails, that GitHub blocks the two wrong ones, and that it allows the right one. Afterwards it closes them and deletes their branches (`--keep` leaves them open). Nothing is merged. | Three short-lived pull requests |
 
 ```sh
-.venv/bin/python demo/1_setup.py
-.venv/bin/python demo/2_seed_calendar.py
-.venv/bin/python demo/3_cutover.py
-.venv/bin/python demo/4_test_merge_gate.py
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # once
+python3 demo/1_setup.py
+python3 demo/2_seed_calendar.py
+python3 demo/3_cutover.py
+python3 demo/4_test_merge_gate.py
 ```
 
 **What you need:** Docker (for example Colima), `git`, the GitHub CLI logged in as someone who can push to the repository (`gh auth login`), and a checkout of `origin/main`.
 
-Scripts 2 and 3 ask before changing anything. Pass `--yes` to skip the questions.
+If you skip `1_setup.py`, scripts 2 and 3 ask for the calendar key and ID once and save them. They ask before changing anything. Pass `--yes` to skip the questions.

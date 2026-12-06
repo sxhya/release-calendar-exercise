@@ -1,6 +1,6 @@
 """Put the messy pre-cutover state into the test calendar.
 
-    .venv/bin/python demo/2_seed_calendar.py [--yes]
+    python3 demo/2_seed_calendar.py [--yes]
 
 Deletes every event in the test calendar and loads the 15 events of sample/calendar-export.ics,
 with their original UIDs. Run it again at any time to start over; it is also the rollback for

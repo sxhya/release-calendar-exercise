@@ -13,6 +13,15 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+VENV = ROOT / ".venv"
+
+# Run under the project's venv, which has the Google libraries, even when started with plain python3.
+if Path(sys.prefix).resolve() != VENV.resolve():
+    if not (VENV / "bin" / "python").exists():
+        sys.exit(f"No virtual environment in {VENV}. Create it first:\n"
+                 "  python3 -m venv .venv && .venv/bin/pip install -r requirements.txt")
+    os.execv(VENV / "bin" / "python", [str(VENV / "bin" / "python"), *sys.argv])
+
 sys.path.insert(0, str(ROOT))
 sys.stdout.reconfigure(line_buffering=True)   # keep our lines in order with child processes
 
@@ -79,10 +88,19 @@ def read_env() -> dict[str, str]:
 
 
 def calendar_config() -> tuple[str, str]:
+    """The service-account key file and the calendar ID; asks for them (and saves them) if not set yet."""
     env = read_env()
     key, calendar = env.get("RELEASE_SYNC_KEY_FILE"), env.get("RELEASE_SYNC_CALENDAR_ID")
     if not key or not calendar:
-        fail(f"No calendar configured: run demo/1_setup.py (it writes {ENV_FILE}).")
+        print(f"The test calendar is not configured yet ({ENV_FILE} is missing).")
+        keys = sorted(CONFIG.glob("*.json"))
+        default = str(keys[0]) if len(keys) == 1 else ""
+        key = key or input(f"Service-account key file [{default}]: ").strip() or default
+        calendar = calendar or input("Calendar ID: ").strip()
+        if not key or not calendar or not Path(key).expanduser().exists():
+            fail("A key file that exists and a calendar ID are needed (demo/1_setup.py explains where to get them).")
+        save_secret(ENV_FILE, f"export RELEASE_SYNC_KEY_FILE={Path(key).expanduser()}\n"
+                              f"export RELEASE_SYNC_CALENDAR_ID={calendar}\n")
     key = str(Path(key).expanduser())
     os.environ["RELEASE_SYNC_KEY_FILE"], os.environ["RELEASE_SYNC_CALENDAR_ID"] = key, calendar
     return key, calendar
