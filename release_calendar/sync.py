@@ -13,6 +13,8 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import os
+import re
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -273,6 +275,18 @@ def run(schedule: Schedule, cal, *, apply: bool = False, max_deletes: int = 5,
     return 0
 
 
+def default_source_url() -> str:
+    """$RELEASE_SYNC_SOURCE_URL, else the schedule folder on GitHub according to the git remote, else "schedule"."""
+    if os.environ.get("RELEASE_SYNC_SOURCE_URL"):
+        return os.environ["RELEASE_SYNC_SOURCE_URL"]
+    try:
+        remote = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        remote = ""
+    m = re.search(r"github\.com[:/]+([^/]+/[^/]+?)(?:\.git)?/?$", remote)
+    return f"https://github.com/{m[1]}/blob/main/schedule" if m else "schedule"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m release_calendar.sync", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -282,8 +296,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--apply", action="store_true", help="make the changes; without it nothing is changed")
     ap.add_argument("--max-deletes", type=int, default=5, help="refuse to run if more events would be deleted")
     ap.add_argument("--adopt", help="adoption map from the conversion, for the first sync")
-    ap.add_argument("--source-url", default="https://github.com/sxhya/release-calendar-exercise/blob/main/schedule",
-                    help="where the schedule lives, linked from every event")
+    ap.add_argument("--source-url", help="where the schedule lives, linked from every event "
+                    "(default: $RELEASE_SYNC_SOURCE_URL, or the schedule folder on GitHub from the git remote)")
     a = ap.parse_args(argv)
 
     schedule, problems = load_schedule(Path(a.schedule), Path.cwd())
@@ -302,7 +316,7 @@ def main(argv: list[str] | None = None) -> int:
     from .gcal import GoogleCalendar
     cal = GoogleCalendar.connect(calendar_id, a.key)
     adopt = load_adoption(Path(a.adopt)) if a.adopt else {}
-    return run(schedule, cal, apply=a.apply, max_deletes=a.max_deletes, adopt=adopt, source_url=a.source_url,
+    return run(schedule, cal, apply=a.apply, max_deletes=a.max_deletes, adopt=adopt, source_url=a.source_url or default_source_url(),
                out=sys.stdout)
 
 

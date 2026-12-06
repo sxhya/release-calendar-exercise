@@ -44,8 +44,10 @@ project {
 
 object Repo : GitVcsRoot({
     id("Repo")   // becomes ReleaseCalendar_Repo
-    name = "release-calendar-exercise (GitHub)"
-    url = "https://github.com/sxhya/release-calendar-exercise.git"
+    name = "GitHub repository"
+    // The only place that names the repository; scripts get it from %vcsroot.url% or the git remote.
+    // In a fork, set the context parameter repoUrl (Versioned Settings → Context Parameters).
+    url = DslContext.getParameter("repoUrl", "https://github.com/sxhya/release-calendar-exercise.git")
     branch = "refs/heads/main"
     branchSpec = "+:refs/heads/main"   // pull request branches come from the Pull Requests feature
     authMethod = password {
@@ -76,10 +78,9 @@ object Validate : BuildType({
 
         // For ci/github_status.py
         password("env.GITHUB_TOKEN", Secrets.githubToken, display = ParameterDisplay.HIDDEN)
-        param("env.GITHUB_REPO", "sxhya/release-calendar-exercise")
+        param("env.REPO_URL", "%vcsroot.url%")
         param("env.COMMIT_SHA", "%build.vcs.number%")
         param("env.STATUS_CONTEXT", "TeamCity / Validate")
-        param("env.BUILD_URL", "http://localhost:8111/buildConfiguration/%system.teamcity.buildType.id%/%teamcity.build.id%")
         param("env.TC_SERVER", "%teamcity.serverUrl%")
         param("env.TC_BUILD_ID", "%teamcity.build.id%")
         param("env.TC_USER", "%system.teamcity.auth.userId%")
