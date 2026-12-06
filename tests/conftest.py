@@ -3,6 +3,9 @@ import textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# The sample export as converted on the cutover day. Tests use this frozen copy, not schedule/,
+# which changes with every schedule pull request. test_convert keeps it equal to the converter's output.
+CONVERTED = ROOT / "tests" / "data" / "converted"
 sys.path.insert(0, str(ROOT))
 
 

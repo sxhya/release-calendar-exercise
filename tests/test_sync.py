@@ -6,7 +6,7 @@ import itertools
 
 import icalendar
 import pytest
-from conftest import ROOT
+from conftest import CONVERTED, ROOT
 
 from release_calendar import model, sync
 
@@ -80,7 +80,7 @@ def seeded() -> FakeCalendar:
 
 @pytest.fixture
 def schedule() -> model.Schedule:
-    s, problems = model.load_schedule(ROOT / "schedule", ROOT)
+    s, problems = model.load_schedule(CONVERTED)
     assert not [p for p in problems if p.severity == "error"], problems
     return s
 

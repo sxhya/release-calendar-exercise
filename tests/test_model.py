@@ -1,7 +1,7 @@
 import datetime as dt
 
 import pytest
-from conftest import ROOT, find, write
+from conftest import CONVERTED, find, write
 
 from release_calendar import model
 
@@ -33,8 +33,8 @@ def test_good_file(tmp_path):
     assert (eap.freeze, eap.date, eap.line) == (dt.date(2027, 1, 15), dt.date(2027, 1, 19), 6)
 
 
-def test_committed_schedule_loads():
-    schedule, problems = model.load_schedule(ROOT / "schedule", ROOT)
+def test_converted_sample_loads():
+    schedule, problems = model.load_schedule(CONVERTED)
     assert problems == []
     assert sum(1 for _ in schedule.milestones()) == 11
 
