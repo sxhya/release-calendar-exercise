@@ -60,7 +60,7 @@ TeamCity's Commit Status Publisher got 401 from GitHub in this setup, so `ci/git
 ### Done by hand
 
 1. **Project:** create a project from the repository URL with the GitHub token, then turn on **Versioned Settings**: synchronized, settings format Kotlin, use settings from VCS, sandbox mode.
-   - In a fork, set the context parameter `repoUrl` to the fork's URL under **Versioned Settings → Context Parameters**. It is the only place where `settings.kts` names the repository, and it defaults to this one.
+   - Set the context parameter `repoUrl` to the repository's URL under **Versioned Settings → Context Parameters** (`demo/1_setup.py` does it). It is the only place where `settings.kts` names the repository; without it, TeamCity builds this repository, the default.
    - With a project ID other than `ReleaseCalendar`, set `TEAMCITY_PROJECT` for the demo scripts.
 2. **Token:** store the GitHub token in TeamCity under **Versioned Settings → Tokens**. `settings.kts` refers to it as `credentialsJSON:<uuid>`. Tokens created before versioned settings is turned on don't resolve.
 3. **Branch protection on `main`** (GitHub, on a public repository):

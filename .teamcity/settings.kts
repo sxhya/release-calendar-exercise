@@ -46,7 +46,7 @@ object Repo : GitVcsRoot({
     id("Repo")   // becomes ReleaseCalendar_Repo
     name = "GitHub repository"
     // The only place that names the repository; scripts get it from %vcsroot.url% or the git remote.
-    // In a fork, set the context parameter repoUrl (Versioned Settings → Context Parameters).
+    // demo/1_setup.py sets the context parameter repoUrl (Versioned Settings → Context Parameters).
     url = DslContext.getParameter("repoUrl", "https://github.com/sxhya/release-calendar-exercise.git")
     branch = "refs/heads/main"
     branchSpec = "+:refs/heads/main"   // pull request branches come from the Pull Requests feature

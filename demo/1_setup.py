@@ -141,11 +141,11 @@ def setup_teamcity(slug: str) -> None:
        Username        x-access-token
        Password        the GitHub token from step 1
      Project ID {PROJECT}. For another ID, set TEAMCITY_PROJECT to it before running the demo scripts.
-     In a fork, also set the context parameter repoUrl in step 2 (.teamcity/settings.kts explains it).
   2. Project → Versioned Settings: Synchronization enabled, settings format Kotlin,
      "Use settings from VCS", sandbox mode. Apply, and import the settings from .teamcity.""")
         if not project_exists(tc):
             fail(f"No project {PROJECT} in TeamCity yet.")
+    set_repo_url(tc, slug)
 
     secrets = re.findall(r'const val (\w+) = "(credentialsJSON:[^"]+)"', (ROOT / ".teamcity/settings.kts").read_text())
     print("\n.teamcity/settings.kts refers to these TeamCity secure tokens:")
@@ -161,6 +161,29 @@ def setup_teamcity(slug: str) -> None:
             ref = tc.request("POST", f"/app/rest/projects/id:{PROJECT}/secure/tokens", value,
                              content_type="text/plain", accept="text/plain")
             print(f"  {name:12} {ref}")
+
+
+CONTEXT_PARAMETERS = f"/app/rest/projects/id:{PROJECT}/versionedSettings/contextParameters"
+
+
+def repo_url_status(tc: TeamCity, slug: str) -> tuple[str, str, dict[str, str]]:
+    """(the URL this checkout's repository has, the URL TeamCity builds, all context parameters)."""
+    params = {p["name"]: p["value"] for p in tc.request("GET", CONTEXT_PARAMETERS).get("versionedSettingsContextParameter", [])}
+    default = re.search(r'getParameter\("repoUrl", "([^"]+)"\)', (ROOT / ".teamcity/settings.kts").read_text())
+    return f"https://github.com/{slug}.git", params.get("repoUrl") or (default[1] if default else ""), params
+
+
+def set_repo_url(tc: TeamCity, slug: str) -> None:
+    """settings.kts takes the repository's URL from the context parameter repoUrl; point it at this repository."""
+    wanted, current, params = repo_url_status(tc, slug)
+    if params.get("repoUrl") == wanted:
+        print(f"Context parameter repoUrl is {wanted}.")
+        return
+    params["repoUrl"] = wanted
+    tc.request("PUT", CONTEXT_PARAMETERS, {"versionedSettingsContextParameter": [
+        {"name": k, "value": v} for k, v in params.items()]})
+    print(f"Set the context parameter repoUrl to {wanted} (TeamCity was building {current or 'nothing'}).\n"
+          "TeamCity now reloads .teamcity/settings.kts with it.")
 
 
 def project_exists(tc: TeamCity) -> bool:
@@ -221,6 +244,9 @@ def check(slug: str) -> int:
         tc = TeamCity()
         line(True, "TeamCity", tc.request("GET", "/app/rest/server/version", accept="text/plain"))
         line(project_exists(tc), f"TeamCity project {PROJECT} with Validate and Sync calendar")
+        if project_exists(tc):
+            wanted, current, _ = repo_url_status(tc, slug)
+            line(current == wanted, "TeamCity builds this repository", current)
         agents = tc.request("GET", "/app/rest/agents?locator=authorized:true,connected:true&fields=count")["count"]
         line(agents > 0, "TeamCity agent connected and authorized", f"{agents}")
 
