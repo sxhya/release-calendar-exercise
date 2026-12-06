@@ -4,12 +4,16 @@ import jetbrains.buildServer.configs.kotlin.buildFeatures.XmlReport
 import jetbrains.buildServer.configs.kotlin.buildFeatures.pullRequests
 import jetbrains.buildServer.configs.kotlin.buildFeatures.xmlReport
 import jetbrains.buildServer.configs.kotlin.buildSteps.script
+import jetbrains.buildServer.configs.kotlin.triggers.finishBuildTrigger
+import jetbrains.buildServer.configs.kotlin.triggers.schedule
 import jetbrains.buildServer.configs.kotlin.triggers.vcs
 import jetbrains.buildServer.configs.kotlin.vcs.GitVcsRoot
 
 /*
  * Validate runs on every pull request to main and on main. It posts its result to GitHub as the
  * commit status "TeamCity / Validate", which branch protection on main requires.
+ * Sync calendar makes the Google Calendar match the schedule on main. Its triggers stay off
+ * until the cutover (docs/4-cutover.md).
  *
  * The "credentialsJSON:..." values are references to secure values stored in TeamCity
  * (project → Versioned Settings → Tokens), not the secrets themselves.
@@ -21,6 +25,8 @@ version = "2026.2"
 // so shared values live in objects too.
 object Secrets {
     const val githubToken = "credentialsJSON:3d39fabd-7dd7-404b-b161-1e71fefc5b2d"
+    const val calendarKey = "credentialsJSON:039ee393-31de-4be2-8d1d-96ab4c7f2635"   // service-account key JSON
+    const val calendarId = "credentialsJSON:1558a61c-5a1f-4b09-82e2-03580acc9ce4"
 }
 
 project {
@@ -28,6 +34,12 @@ project {
 
     vcsRoot(Repo)
     buildType(Validate)
+    buildType(SyncCalendar)
+
+    params {
+        password("env.RELEASE_SYNC_KEY_JSON", Secrets.calendarKey, display = ParameterDisplay.HIDDEN)
+        password("env.RELEASE_SYNC_CALENDAR_ID", Secrets.calendarId, display = ParameterDisplay.HIDDEN)
+    }
 }
 
 object Repo : GitVcsRoot({
@@ -96,6 +108,20 @@ object Validate : BuildType({
             """.trimIndent()
         }
         script {
+            name = "Calendar changes after merge (dry run)"
+            // Read-only and informational: the gate judges the change, not the calendar's current
+            // state. If the sync would refuse to run, the build gets a warning.
+            scriptContent = """
+                set +e
+                .venv/bin/python -m release_calendar.sync
+                code=${'$'}?
+                if [ ${'$'}code -ne 0 ]; then
+                    echo "##teamcity[message text='Calendar dry run: the sync would refuse to run (exit code ${'$'}code), see the step log' status='WARNING']"
+                fi
+                exit 0
+            """.trimIndent()
+        }
+        script {
             name = "Report the result to GitHub"
             executionMode = BuildStep.ExecutionMode.ALWAYS
             scriptContent = "python3 ci/github_status.py final"
@@ -111,7 +137,8 @@ object Validate : BuildType({
             vcsRootExtId = "${Repo.id}"
             provider = github {
                 authType = token { token = Secrets.githubToken }
-                // Pull request code runs with tokens in its environment: build members' PRs only.
+                // Pull request code runs with the tokens and calendar key in its environment:
+                // build members' PRs only.
                 filterAuthorRole = PullRequests.GitHubRoleFilter.MEMBER
                 filterTargetBranch = "+:refs/heads/main"
             }
@@ -119,6 +146,49 @@ object Validate : BuildType({
         xmlReport {
             reportType = XmlReport.XmlReportType.JUNIT
             rules = "+:build/junit.xml"
+        }
+    }
+})
+
+object SyncCalendar : BuildType({
+    name = "Sync calendar"
+    description = "Makes the Google Calendar match the schedule on main."
+    maxRunningBuilds = 1
+
+    vcs { root(Repo) }
+
+    params {
+        text("sync.extra.args", "", label = "Extra sync options", allowEmpty = true,
+             description = "Only for the cutover, e.g. --adopt sample/adoption.yaml. Leave empty otherwise.")
+    }
+
+    steps {
+        Python.setUp(this)
+        script {
+            name = "Sync"
+            scriptContent = ".venv/bin/python -m release_calendar.sync --apply %sync.extra.args%"
+        }
+    }
+
+    dependencies {
+        // Sync exactly the revision that passed Validate.
+        snapshot(Validate) { onDependencyFailure = FailureAction.FAIL_TO_START }
+    }
+
+    triggers {
+        // Off until the cutover; turning them on is a reviewed change to this file.
+        finishBuildTrigger {
+            enabled = false
+            buildType = "${Validate.id}"
+            successfulOnly = true
+            branchFilter = "+:<default>"
+        }
+        schedule {   // nightly, to revert edits made in the calendar
+            enabled = false
+            schedulingPolicy = daily { hour = 3; timezone = "Europe/Berlin" }
+            branchFilter = "+:<default>"
+            triggerBuild = always()
+            withPendingChangesOnly = false
         }
     }
 })

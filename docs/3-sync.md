@@ -1,0 +1,60 @@
+# 3. Sync to Google Calendar
+
+```sh
+python -m release_calendar.sync [--apply] [--calendar ID] [--key key.json] [--adopt sample/adoption.yaml] [--max-deletes 5]
+```
+
+The sync makes the calendar match the schedule exactly. Without `--apply` it only prints the plan. The calendar ID and key can also come from `RELEASE_SYNC_CALENDAR_ID` and `RELEASE_SYNC_KEY_FILE` / `RELEASE_SYNC_KEY_JSON`.
+
+## How it works
+
+1. **Desired state.** Each milestone becomes one all-day event, shown as "free":
+   - the title is `Alpha IDE 2027.1 EAP 1`;
+   - the description holds the freeze date, the note, and a link to the product's file in Git;
+   - the milestone key (`alpha/2027.1/eap1`) is stored in the event's private extended properties. People can't see or edit it in the calendar UI.
+2. **Actual state.** The sync lists every event in the calendar. A recurring series counts as one event.
+3. **Plan.**
+   - **Create:** keys that have no event yet.
+   - **Update:** events whose title, dates, description, location, recurrence or busy/free status differ. Updates replace the whole event, so hand edits are reverted.
+   - **Delete:** everything else. That includes events added by hand, keys no longer in the schedule, and extra copies of one key.
+4. **Apply** (with `--apply`). After applying, the sync re-reads the calendar and checks that the plan is now empty. If it isn't, it exits with code 4.
+
+The plan is always computed from the whole current calendar, so the sync is idempotent: a second run finds nothing to do. Events are matched by key, not by title or date, so moving a milestone is one update, and skipping the last EAP is one delete.
+
+**Safeguards.**
+- The sync refuses to run if the schedule has validation errors, or if no schedule files are found. That way, an empty or broken schedule can't wipe the calendar.
+- It refuses to run if more than `--max-deletes` events (default 5) would be deleted, and changes nothing. The message tells you which number to pass once you have reviewed the deletions.
+
+## First sync: adoption
+
+The old events have no keys. `--adopt sample/adoption.yaml`, written by the conversion in Part 1, maps each key to the iCalUID of the event it came from. The first sync updates those events in place instead of deleting and recreating them, so the links people already have keep working. On the sample calendar:
+
+```
+~ update  beta/2026.3/release         2026-12-08  adopted "Alpha IDE 2026.3 Release"; title "Alpha IDE 2026.3 Release" -> "Beta Studio 2026.3 Release"; description
+~ update  beta/2027.1/eap1            2027-01-21  adopted "[Beta Studio] 2027.1 EAP #1"; title "[Beta Studio] 2027.1 EAP #1" -> "Beta Studio 2027.1 EAP 1"; 2027-01-21 10:00 -> all-day 2027-01-21; description; shown as busy -> free
+~ update  alpha/2027.1/eap3           2027-03-02  adopted "Alpha IDE 2027.1 EAP 4"; title "Alpha IDE 2027.1 EAP 4" -> "Alpha IDE 2027.1 EAP 3"; description
+...
+- delete  recurring, not in schedule  2026-11-02  "Release sync"
+- delete  not in schedule             2026-12-17  "Alpha IDE 2026.3 retro"
+- delete  not in schedule             2026-12-24  "Office closed"
+- delete  not in schedule             2027-02-16  "SKIPPED: Alpha IDE 2027.1 EAP 3"
+0 create, 11 update, 4 delete, 0 unchanged
+```
+
+Without the adoption map, the plan would be 11 creates and 15 deletes, and the delete limit stops it. After the first sync every event has its key, and the map isn't needed any more.
+
+## Verified on the test calendar
+
+| Run | Result |
+|---|---|
+| First sync with `--adopt` | 0 create, 11 update, 4 delete; verified |
+| Second sync | "The calendar already matches the schedule." No API writes. |
+| An event edited by hand in the calendar | 1 update; reverted |
+| An empty `schedule/` | Refused |
+| Without `--adopt` | Refused: 15 deletes, more than the limit of 5 |
+
+## TeamCity
+
+- **Validate** gets a read-only dry run step, so reviewers can see what the merge would change in the calendar. The step is informational: the calendar's current state must not fail a pull request.
+- **Sync calendar** runs `sync --apply` on the revision that passed Validate. Only one sync runs at a time. It has two triggers, both **off** until the cutover: one after each successful Validate on `main`, and one nightly at 03:00 Europe/Berlin, which reverts hand edits.
+- **Credentials:** the service-account key and the calendar ID are secure project parameters (`env.RELEASE_SYNC_KEY_JSON`, `env.RELEASE_SYNC_CALENDAR_ID`), stored as tokens like the GitHub token in Part 2. TeamCity masks them in build logs.
