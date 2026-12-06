@@ -10,6 +10,8 @@ The release schedule moves from a hand-edited Google Calendar into this reposito
 | 3 | Idempotent one-way sync to Google Calendar, with a dry run | [docs/3-sync.md](docs/3-sync.md) |
 | 4 | Cutover plan: timing, steps, rollback, communication, risks | [docs/4-cutover.md](docs/4-cutover.md) |
 
+To set up the sandbox and run the whole thing end to end, see [demo/README.md](demo/README.md).
+
 ## Setup
 
 ```sh
