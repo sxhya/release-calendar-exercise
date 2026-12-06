@@ -1,7 +1,6 @@
 import jetbrains.buildServer.configs.kotlin.*
 import jetbrains.buildServer.configs.kotlin.buildFeatures.PullRequests
 import jetbrains.buildServer.configs.kotlin.buildFeatures.XmlReport
-import jetbrains.buildServer.configs.kotlin.buildFeatures.commitStatusPublisher
 import jetbrains.buildServer.configs.kotlin.buildFeatures.pullRequests
 import jetbrains.buildServer.configs.kotlin.buildFeatures.xmlReport
 import jetbrains.buildServer.configs.kotlin.buildSteps.script
@@ -14,7 +13,7 @@ import jetbrains.buildServer.configs.kotlin.vcs.GitVcsRoot
  * TeamCity settings for the release calendar, versioned with the schedule.
  *
  *   Validate       on every pull request to main and on main: unit tests + schedule checks.
- *                  The result is published to GitHub as a commit status; branch protection
+ *                  The result is reported to GitHub as a commit status; branch protection
  *                  on main requires it, so a bad schedule change can't be merged.
  *   Sync calendar  after Validate passes on main, and nightly: makes the Google Calendar
  *                  match the schedule. Its triggers stay off until the cutover (docs/cutover.md).
@@ -43,9 +42,6 @@ project {
     params {
         password("env.RELEASE_SYNC_KEY_JSON", Secrets.calendarKey, display = ParameterDisplay.HIDDEN)
         password("env.RELEASE_SYNC_CALENDAR_ID", Secrets.calendarId, display = ParameterDisplay.HIDDEN)
-        // The commit status publisher doesn't resolve a credentialsJSON reference in its own settings,
-        // but it does resolve a %parameter% that holds one.
-        password("github.token", Secrets.githubToken, display = ParameterDisplay.HIDDEN)
     }
 }
 
@@ -82,9 +78,26 @@ object Validate : BuildType({
     params {
         // Fetch all branches on checkout, so origin/main is there for the history check.
         param("teamcity.git.fetchAllHeads", "true")
+
+        // For ci/github_status.py, which reports the result to GitHub as a commit status.
+        // (TeamCity's Commit Status Publisher got 401 from GitHub with the stored token, although
+        // the token works for the VCS root, the Pull Requests feature and direct API calls.)
+        password("env.GITHUB_TOKEN", Secrets.githubToken, display = ParameterDisplay.HIDDEN)
+        param("env.GITHUB_REPO", "sxhya/release-calendar-exercise")
+        param("env.COMMIT_SHA", "%build.vcs.number%")
+        param("env.STATUS_CONTEXT", "TeamCity / Validate")   // the check branch protection requires
+        param("env.BUILD_URL", "http://localhost:8111/buildConfiguration/%system.teamcity.buildType.id%/%teamcity.build.id%")
+        param("env.TC_SERVER", "%teamcity.serverUrl%")
+        param("env.TC_BUILD_ID", "%teamcity.build.id%")
+        param("env.TC_USER", "%system.teamcity.auth.userId%")
+        param("env.TC_PASSWORD", "%system.teamcity.auth.password%")
     }
 
     steps {
+        script {
+            name = "Report 'pending' to GitHub"
+            scriptContent = "python3 ci/github_status.py pending"
+        }
         Python.setUp(this)
         script {
             name = "Unit tests"
@@ -119,6 +132,11 @@ object Validate : BuildType({
                 exit 0
             """.trimIndent()
         }
+        script {
+            name = "Report the result to GitHub"
+            executionMode = BuildStep.ExecutionMode.ALWAYS   // also after a failed step
+            scriptContent = "python3 ci/github_status.py final"
+        }
     }
 
     triggers {
@@ -133,13 +151,6 @@ object Validate : BuildType({
                 // Only repository members' PRs are built: the dry run step uses the calendar key.
                 filterAuthorRole = PullRequests.GitHubRoleFilter.MEMBER
                 filterTargetBranch = "+:refs/heads/main"
-            }
-        }
-        commitStatusPublisher {
-            vcsRootExtId = "${Repo.id}"
-            publisher = github {
-                githubUrl = "https://api.github.com"
-                authType = personalToken { token = "%github.token%" }   // see github.token above
             }
         }
         xmlReport {
