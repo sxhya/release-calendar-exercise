@@ -1,6 +1,6 @@
 """Rehearse the cutover (docs/4-cutover.md) on the test calendar.
 
-    .venv/bin/python demo/3_cutover.py [--yes]
+    python3 demo/3_cutover.py [--yes]
 
   1. Checks that Validate is green on main and that this checkout's schedule is main's.
   2. Backs up the calendar's events to ~/.config/release-sync/backups/.

@@ -1,6 +1,6 @@
 """Test the merge gate with three pull requests: two wrong schedule changes and one correct.
 
-    .venv/bin/python demo/4_test_merge_gate.py [--keep]
+    python3 demo/4_test_merge_gate.py [--keep]
 
 Each change is made on top of origin/main in a temporary worktree (your checkout is not touched),
 pushed as a demo/gate-* branch and opened as a pull request. Then the script waits for TeamCity's

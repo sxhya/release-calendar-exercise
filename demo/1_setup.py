@@ -1,7 +1,7 @@
 """Set up the sandbox: GitHub token, Google Calendar, TeamCity, branch protection.
 
-    .venv/bin/python demo/1_setup.py          # interactive, step by step
-    .venv/bin/python demo/1_setup.py --check  # only check what is already set up
+    python3 demo/1_setup.py          # interactive, step by step
+    python3 demo/1_setup.py --check  # only check what is already set up
 
 Tokens are typed in hidden and saved in ~/.config/release-sync/ (mode 600), never in the repository:
   github-token-teamcity  fine-grained GitHub token that TeamCity uses
@@ -245,7 +245,7 @@ def main() -> int:
     setup_teamcity(slug)
     setup_protection(slug)
     step("Done")
-    print("Check everything with: .venv/bin/python demo/1_setup.py --check")
+    print("Check everything with: python3 demo/1_setup.py --check")
     return 0
 
 
