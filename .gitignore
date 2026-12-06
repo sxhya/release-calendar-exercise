@@ -19,3 +19,6 @@ release-sync-test-*.json
 # Local editor/OS files
 .DS_Store
 .idea/
+
+# TeamCity DSL build output
+.teamcity/target/
