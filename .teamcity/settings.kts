@@ -126,7 +126,7 @@ object Validate : BuildType({
             vcsRootExtId = "${Repo.id}"
             publisher = github {
                 githubUrl = "https://api.github.com"
-                authType = personalToken { token = Secrets.githubToken }
+                authType = vcsRoot()   // the VCS root's GitHub token; it needs "Commit statuses: write"
             }
         }
         xmlReport {
