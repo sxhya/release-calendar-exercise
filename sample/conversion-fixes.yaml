@@ -1,0 +1,28 @@
+# Input for release_calendar.convert: the products, how their names appear in the
+# old calendar, and corrections reviewed by a person. Each fix names its event by UID.
+timezone: Europe/Berlin
+
+products:
+  - id: alpha
+    name: Alpha IDE
+    aliases: [Alpha]
+  - id: beta
+    name: Beta Studio
+
+# The export has no freeze dates; proposed convention, to be confirmed by the owners.
+freeze_convention:
+  eap_working_days: 2
+  release_working_days: 5
+
+fixes:
+  - uid: 2m5e9s1dq8h4v0ck7tb3ngr6lu@google.com   # Beta Studio 2072.1 EAP 2
+    set: {version: "2027.1"}
+    why: >-
+      Transposed digits. 2027-02-04 lies between Beta Studio 2027.1 EAP 1 and
+      EAP 3, and 2027.1 has no other EAP 2.
+
+  - uid: 1p0d8s5e3u7j2b9k6lm4ahc0rg@google.com   # the second "Alpha IDE 2026.3 Release"
+    set: {product: beta}
+    why: >-
+      Copied from Alpha's event and never renamed; the description says
+      "Beta Studio 2026.3 GA" and links to Beta's release notes.
