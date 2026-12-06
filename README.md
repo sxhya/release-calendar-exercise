@@ -6,6 +6,7 @@ The release schedule moves from a hand-edited Google Calendar into this reposito
 |---|---|---|
 | 0 | Sandbox: TeamCity, test calendar, messy sample export | [docs/0-sandbox.md](docs/0-sandbox.md) |
 | 1 | Schedule format; the sample calendar converted into it | [docs/1-schedule.md](docs/1-schedule.md) |
+| 2 | Business-rule checks; TeamCity build that blocks bad pull requests | [docs/2-quality-gate.md](docs/2-quality-gate.md) |
 
 ## Setup
 

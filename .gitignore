@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .DS_Store
 .idea/
+build/
 
 # TeamCity runtime state (database, caches, encryption key).
 teamcity/data/
