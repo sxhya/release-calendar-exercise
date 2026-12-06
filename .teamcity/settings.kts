@@ -25,10 +25,13 @@ import jetbrains.buildServer.configs.kotlin.vcs.GitVcsRoot
 
 version = "2026.2"
 
-// Secure-value references (TeamCity → project → Versioned Settings → Tokens).
-val githubToken = "credentialsJSON:REMOVED-encrypted-token"
-val calendarKey = "credentialsJSON:REMOVED-encrypted-token"   // service-account key JSON
-val calendarId = "credentialsJSON:REMOVED-encrypted-token"     // Google Calendar ID
+// Secure-value references (TeamCity → project → Versioned Settings → Tokens). Kept in an object:
+// build configurations are objects too, and objects can't refer to top-level script values.
+object Secrets {
+    const val githubToken = "credentialsJSON:REMOVED-encrypted-token"
+    const val calendarKey = "credentialsJSON:REMOVED-encrypted-token"   // service-account key JSON
+    const val calendarId = "credentialsJSON:REMOVED-encrypted-token"     // Google Calendar ID
+}
 
 project {
     description = "Release schedule as config: checks on pull requests, one-way sync to Google Calendar"
@@ -38,8 +41,8 @@ project {
     buildType(SyncCalendar)
 
     params {
-        password("env.RELEASE_SYNC_KEY_JSON", calendarKey, display = ParameterDisplay.HIDDEN)
-        password("env.RELEASE_SYNC_CALENDAR_ID", calendarId, display = ParameterDisplay.HIDDEN)
+        password("env.RELEASE_SYNC_KEY_JSON", Secrets.calendarKey, display = ParameterDisplay.HIDDEN)
+        password("env.RELEASE_SYNC_CALENDAR_ID", Secrets.calendarId, display = ParameterDisplay.HIDDEN)
     }
 }
 
@@ -51,18 +54,20 @@ object Repo : GitVcsRoot({
     branchSpec = "+:refs/heads/main"   // pull request branches are added by the Pull Requests feature
     authMethod = password {
         userName = "x-access-token"
-        password = githubToken
+        password = Secrets.githubToken
     }
 })
 
 // Shared first step: a fresh venv with the pinned dependencies.
-fun BuildSteps.setUpPython() = script {
-    name = "Set up Python"
-    scriptContent = """
-        set -eu
-        python3 -m venv .venv
-        .venv/bin/pip install --quiet --disable-pip-version-check -r requirements.txt
-    """.trimIndent()
+object Python {
+    fun setUp(steps: BuildSteps) = steps.script {
+        name = "Set up Python"
+        scriptContent = """
+            set -eu
+            python3 -m venv .venv
+            .venv/bin/pip install --quiet --disable-pip-version-check -r requirements.txt
+        """.trimIndent()
+    }
 }
 
 object Validate : BuildType({
@@ -77,7 +82,7 @@ object Validate : BuildType({
     }
 
     steps {
-        setUpPython()
+        Python.setUp(this)
         script {
             name = "Unit tests"
             scriptContent = ".venv/bin/python -m pytest -q --junitxml=build/junit.xml tests"
@@ -111,7 +116,7 @@ object Validate : BuildType({
         pullRequests {
             vcsRootExtId = "${Repo.id}"
             provider = github {
-                authType = token { token = githubToken }
+                authType = token { token = Secrets.githubToken }
                 // Only repository members' PRs are built: the dry run step uses the calendar key.
                 filterAuthorRole = PullRequests.GitHubRoleFilter.MEMBER
                 filterTargetBranch = "+:refs/heads/main"
@@ -121,7 +126,7 @@ object Validate : BuildType({
             vcsRootExtId = "${Repo.id}"
             publisher = github {
                 githubUrl = "https://api.github.com"
-                authType = personalToken { token = githubToken }
+                authType = personalToken { token = Secrets.githubToken }
             }
         }
         xmlReport {
@@ -145,7 +150,7 @@ object SyncCalendar : BuildType({
     }
 
     steps {
-        setUpPython()
+        Python.setUp(this)
         script {
             name = "Sync"
             scriptContent = ".venv/bin/python -m release_calendar sync --apply %sync.extra.args%"
