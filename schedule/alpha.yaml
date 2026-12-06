@@ -17,7 +17,7 @@ versions:
       - {n: 2, freeze: 2027-01-29, date: 2027-02-02}
       - {n: 3, freeze: 2027-02-26, date: 2027-03-02}
     release:
-      freeze: 2027-03-23
-      date: 2027-03-30
+      freeze: 2027-02-22
+      date: 2027-02-26
       note: |
         Target date. Confirm at the 2027.1 kickoff.
