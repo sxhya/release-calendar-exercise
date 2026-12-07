@@ -86,6 +86,8 @@ class Product:
     file: str
     line: int
     versions: list[Version] = field(default_factory=list)
+    name_line: int | None = None
+    renamed_from: str = ""    # confirms a rename in the change that makes it
 
     def title(self, v: Version, m: Milestone) -> str:
         return f"{self.name} {v.version} {m.label}"
@@ -142,7 +144,8 @@ def _construct_map(loader: _Loader, node: yaml.MappingNode) -> LMap:
 
 _Loader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_map)
 
-PRODUCT_KEYS = {"product", "name", "versions"}
+PRODUCT_KEYS = {"product", "name", "versions"}   # all required
+PRODUCT_OPTIONAL_KEYS = {"renamed_from"}
 VERSION_KEYS = {"version", "eaps", "release"}
 EAP_KEYS = {"n", "freeze", "date", "note"}
 RELEASE_KEYS = {"freeze", "date", "note"}
@@ -195,7 +198,7 @@ class _FileLoader:
             self.err(1, "the file must be a mapping with 'product', 'name' and 'versions'.", f"See {DOC}.")
             return None
 
-        self.check_keys(data, PRODUCT_KEYS, PRODUCT_KEYS, "product file")
+        self.check_keys(data, PRODUCT_KEYS | PRODUCT_OPTIONAL_KEYS, PRODUCT_KEYS, "product file")
         pid = str(data.get("product", self.path.stem))
         line = data.lines.get("product", 1)
         if not PRODUCT_ID_RE.match(pid):
@@ -203,7 +206,9 @@ class _FileLoader:
         if pid != self.path.stem:
             self.err(line, f"product ID '{pid}' does not match the file name '{self.path.name}'.",
                      f"Rename the file to '{pid}.yaml' or set 'product: {self.path.stem}'.")
-        product = Product(pid, str(data.get("name", pid)), self.file, data.line)
+        product = Product(pid, str(data.get("name", pid)), self.file, data.line,
+                          name_line=data.lines.get("name", data.line),
+                          renamed_from=str(data.get("renamed_from") or ""))
 
         versions = data.get("versions") or []
         if not isinstance(versions, list):

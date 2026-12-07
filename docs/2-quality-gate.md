@@ -24,10 +24,11 @@ python -m release_calendar.validate [--base-ref origin/main] [--today YYYY-MM-DD
 | `version-order` | A product's versions are released in version order | error |
 | `release-conflict` | No two releases of one product on the same day | error |
 | `history` | Milestones published before today (Europe/Berlin) are unchanged on `--base-ref`, and nothing new is dated in the past | error |
+| `product-name` | A product's name is the same as on `--base-ref`, unless the file confirms the rename with `renamed_from: <old name>` | error |
 | `same-day` | Two milestones of one product on the same day | warning |
 | `weekend` | A freeze or publication on a Saturday or Sunday | warning |
 
-The `history` rule makes a skip after the freeze possible: the EAP isn't published yet, so its dates can still move. Once it's published, it's history. If the base ref has no `schedule/` directory yet, which is the case for the first import, the history check is skipped with a note.
+The `history` rule makes a skip after the freeze possible: the EAP isn't published yet, so its dates can still move. Once it's published, it's history. If the base ref has no `schedule/` directory yet, which is the case for the first import, the history and product-name checks are skipped with a note.
 
 Running the checks on the conversion without the reviewed fixes finds exactly the three planted problems:
 
