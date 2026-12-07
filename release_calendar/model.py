@@ -20,6 +20,21 @@ PRODUCT_ID_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
+def version_number(version: str) -> tuple[int, int] | None:
+    """(year, N) for a version of the form YEAR.N, else None."""
+    m = VERSION_RE.match(version)
+    return (int(m["year"]), int(m["minor"])) if m else None
+
+
+def milestone_label(kind: str, n: int | None) -> str:
+    return f"EAP {n}" if kind == "eap" else "Release"
+
+
+def milestone_key(product_id: str, version: str, kind: str, n: int | None) -> str:
+    """e.g. alpha/2027.1/eap1: the calendar event's key, also used by the converter's adoption map."""
+    return f"{product_id}/{version}/{f'eap{n}' if kind == 'eap' else 'release'}"
+
+
 @dataclass(frozen=True)
 class Problem:
     rule: str
@@ -45,12 +60,8 @@ class Milestone:
     line: int
 
     @property
-    def slug(self) -> str:
-        return f"eap{self.n}" if self.kind == "eap" else "release"
-
-    @property
     def label(self) -> str:
-        return f"EAP {self.n}" if self.kind == "eap" else "Release"
+        return milestone_label(self.kind, self.n)
 
 
 @dataclass
@@ -61,8 +72,7 @@ class Version:
     release: Milestone | None = None
 
     def number(self) -> tuple[int, int] | None:
-        m = VERSION_RE.match(self.version)
-        return (int(m["year"]), int(m["minor"])) if m else None
+        return version_number(self.version)
 
     @property
     def milestones(self) -> list[Milestone]:
@@ -81,7 +91,7 @@ class Product:
         return f"{self.name} {v.version} {m.label}"
 
     def key(self, v: Version, m: Milestone) -> str:
-        return f"{self.id}/{v.version}/{m.slug}"
+        return milestone_key(self.id, v.version, m.kind, m.n)
 
 
 @dataclass

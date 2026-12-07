@@ -8,28 +8,32 @@ from pathlib import Path
 SCOPES = ["https://www.googleapis.com/auth/calendar"]
 
 
+def credentials(key_path: str | None = None):
+    """The service-account key from key_path, $RELEASE_SYNC_KEY_FILE, or $RELEASE_SYNC_KEY_JSON (the key itself,
+    as TeamCity passes it)."""
+    from google.oauth2 import service_account
+
+    path = key_path or os.environ.get("RELEASE_SYNC_KEY_FILE")
+    if path:
+        return service_account.Credentials.from_service_account_file(str(Path(path).expanduser()), scopes=SCOPES)
+    if os.environ.get("RELEASE_SYNC_KEY_JSON"):
+        return service_account.Credentials.from_service_account_info(
+            json.loads(os.environ["RELEASE_SYNC_KEY_JSON"]), scopes=SCOPES)
+    raise SystemExit("No service-account key: pass --key, or set RELEASE_SYNC_KEY_FILE or RELEASE_SYNC_KEY_JSON.")
+
+
 class GoogleCalendar:
-    def __init__(self, api, calendar_id: str, label: str):
-        self.api, self.calendar_id, self.label = api, calendar_id, label
+    def __init__(self, api, calendar_id: str, info: dict):
+        self.api, self.calendar_id, self.info = api, calendar_id, info   # info: the calendar resource
+        self.label = f"'{info.get('summary', calendar_id)}'"
 
     @classmethod
-    def connect(cls, calendar_id: str, key_path: str | None = None) -> GoogleCalendar:
-        """The key comes from key_path, $RELEASE_SYNC_KEY_FILE, or $RELEASE_SYNC_KEY_JSON (the key itself,
-        as TeamCity passes it)."""
-        from google.oauth2 import service_account
+    def connect(cls, calendar_id: str, key_path: str | None = None, creds=None) -> GoogleCalendar:
+        """Connects with creds if given, else with credentials(key_path)."""
         from googleapiclient.discovery import build
 
-        path = key_path or os.environ.get("RELEASE_SYNC_KEY_FILE")
-        if path:
-            creds = service_account.Credentials.from_service_account_file(str(Path(path).expanduser()), scopes=SCOPES)
-        elif os.environ.get("RELEASE_SYNC_KEY_JSON"):
-            creds = service_account.Credentials.from_service_account_info(
-                json.loads(os.environ["RELEASE_SYNC_KEY_JSON"]), scopes=SCOPES)
-        else:
-            raise SystemExit("No service-account key: pass --key, or set RELEASE_SYNC_KEY_FILE or RELEASE_SYNC_KEY_JSON.")
-        api = build("calendar", "v3", credentials=creds, cache_discovery=False)
-        summary = api.calendars().get(calendarId=calendar_id).execute(num_retries=3).get("summary", calendar_id)
-        return cls(api, calendar_id, f"'{summary}'")
+        api = build("calendar", "v3", credentials=creds or credentials(key_path), cache_discovery=False)
+        return cls(api, calendar_id, api.calendars().get(calendarId=calendar_id).execute(num_retries=3))
 
     def list_events(self) -> list[dict]:
         # singleEvents=False returns a recurring series as one item, so it is deleted as a whole.
