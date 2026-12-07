@@ -157,6 +157,8 @@ object SyncCalendar : BuildType({
     name = "Sync calendar"
     description = "Makes the Google Calendar match the schedule on main."
     maxRunningBuilds = 1
+    // Written only by a run that changes the calendar: its events as they were, for Google Calendar's import.
+    artifactRules = "backup/calendar-before-sync.ics"
 
     vcs { root(Repo) }
 
@@ -169,7 +171,7 @@ object SyncCalendar : BuildType({
         Python.setUp(this)
         script {
             name = "Sync"
-            scriptContent = ".venv/bin/python -m release_calendar.sync --apply %sync.extra.args%"
+            scriptContent = ".venv/bin/python -m release_calendar.sync --apply --backup backup/calendar-before-sync.ics %sync.extra.args%"
         }
     }
 

@@ -4,12 +4,13 @@ import datetime as dt
 import io
 import itertools
 import subprocess
+from zoneinfo import ZoneInfo
 
 import icalendar
 import pytest
 from conftest import CONVERTED, ROOT
 
-from release_calendar import model, sync
+from release_calendar import convert, model, sync
 
 ICS = ROOT / "sample" / "calendar-export.ics"
 ADOPTION = ROOT / "sample" / "adoption.yaml"
@@ -251,6 +252,53 @@ def test_output_format(schedule, adopt):
     assert lines[0] == "Calendar 'fake': 15 event(s). Schedule: 11 milestone(s)."
     assert any(l.startswith("~ update  beta/2026.3/release") for l in lines)
     assert any(l.startswith("- delete  recurring, not in schedule") and '"Release sync"' in l for l in lines)
+
+
+# --backup
+
+def test_backup_saves_the_calendar_before_the_first_change(schedule, adopt, tmp_path):
+    backup = tmp_path / "artifacts" / "before-sync.ics"
+    cal = seeded()
+    code, text = run(schedule, cal, apply=True, adopt=adopt, backup=backup)
+    assert code == 0 and f"Saved the 15 event(s) as they were to {backup}" in text
+    assert text.index("Saved the") < text.index("Applied")
+    # It reads back as the export the calendar was seeded from: titles, dates, times, descriptions, series.
+    assert convert.read_ics(backup, "Europe/Berlin") == convert.read_ics(ICS, "Europe/Berlin")
+
+    def series(path):
+        ev = next(e for e in icalendar.Calendar.from_ical(path.read_bytes()).walk("VEVENT") if "RRULE" in e)
+        return ev["RRULE"].to_ical(), ev["DTSTART"].to_ical(), ev["DTSTART"].params["TZID"]
+    assert series(backup) == series(ICS)
+
+
+@pytest.mark.parametrize("case", ["dry run", "nothing to do", "refused"])
+def test_backup_only_when_the_calendar_is_about_to_change(schedule, adopt, tmp_path, case):
+    backup = tmp_path / "before-sync.ics"
+    if case == "dry run":
+        run(schedule, seeded(), adopt=adopt, backup=backup)
+    elif case == "nothing to do":
+        run(schedule, synced(schedule, adopt), apply=True, backup=backup)
+    else:   # without the adoption map: too many deletes
+        assert run(schedule, seeded(), apply=True, backup=backup)[0] == sync.EXIT_TOO_MANY_DELETES
+    assert not backup.exists()
+
+
+def test_backup_keeps_a_moved_occurrence_with_its_series():
+    berlin = {"timeZone": "Europe/Berlin"}
+    master = {"id": "m", "iCalUID": "standup@x", "summary": "Standup",
+              "start": {"dateTime": "2027-01-04T09:00:00+01:00", **berlin},
+              "end": {"dateTime": "2027-01-04T09:15:00+01:00", **berlin},
+              "recurrence": ["RRULE:FREQ=DAILY", "EXDATE;TZID=Europe/Berlin:20270106T090000"]}
+    moved = {"id": "m_20270105", "iCalUID": "standup@x", "recurringEventId": "m", "summary": "Standup (moved)",
+             "originalStartTime": {"dateTime": "2027-01-05T09:00:00+01:00", **berlin},
+             "start": {"dateTime": "2027-01-05T10:00:00+01:00", **berlin},
+             "end": {"dateTime": "2027-01-05T10:15:00+01:00", **berlin}}
+    cal = icalendar.Calendar.from_ical(sync.backup_ics([master, moved]))
+    a, b = cal.walk("VEVENT")
+    assert a["UID"] == b["UID"] == "standup@x"
+    assert "EXDATE" in a and "RECURRENCE-ID" not in a
+    assert b["RECURRENCE-ID"].dt == dt.datetime(2027, 1, 5, 9, tzinfo=ZoneInfo("Europe/Berlin"))
+    assert [tz["TZID"] for tz in cal.walk("VTIMEZONE")] == ["Europe/Berlin"]
 
 
 def test_cli_refuses_an_invalid_or_empty_schedule(tmp_path, monkeypatch, capsys):

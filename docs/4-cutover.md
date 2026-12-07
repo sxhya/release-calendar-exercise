@@ -28,7 +28,7 @@ The sync is one-way and the calendar stays where it is, so rolling back needs no
 
 1. **Pause** the *Sync calendar* build in TeamCity. Nothing writes to the calendar any more.
 2. **Restore** people's "Make changes to events" access. The calendar is hand-editable again, and the adopted events are still in it.
-3. If an event was wrongly deleted, **re-import** it from the step 2 backup with Google Calendar's import (Settings → Import & export).
+3. If an event was wrongly deleted, **re-import** it with Google Calendar's import (Settings → Import & export). Use the artifact `backup/calendar-before-sync.ics` of the sync build that deleted it, or the step 2 export for the state before the cutover.
 
 The repository stays as it is. A second attempt starts again at step 4.
 
@@ -53,4 +53,4 @@ A broken or empty schedule, a bad merge, or the wrong calendar ID could make "de
 - **The first run adopts the old events.** It updates them, so the cutover needs no mass delete.
 - **No default calendar.** The calendar ID always comes from an explicit option or a TeamCity parameter.
 - **Every run is verified.** After applying, the sync re-reads the calendar and fails the build if anything still differs.
-- **Recovery.** The step 2 backup and the Git history are enough to rebuild the calendar.
+- **Recovery.** Every sync build that changes the calendar first saves it as an `.ics` artifact. With the step 2 export and the Git history, that is enough to rebuild the calendar.
