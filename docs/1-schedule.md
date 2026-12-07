@@ -25,6 +25,8 @@ versions:
 | `date` | The day the EAP or release is published. |
 | `n` | The EAP number, which is also its public name ("EAP 2"). Numbers run 1, 2, 3… without gaps. |
 
+To rename a product, change `name` and add `renamed_from: <the old name>` in the same pull request. This confirms that the rename is intended: every event title changes. Without it, the check rejects a changed name as a likely typo. The line can stay afterwards or be deleted later.
+
 All dates are whole days, so time zones can't shift them. Each milestone has a stable key, such as `alpha/2027.1/eap2` or `alpha/2027.1/release`. The sync uses it to find the milestone's calendar event.
 
 ## FAQ

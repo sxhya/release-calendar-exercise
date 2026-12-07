@@ -122,7 +122,7 @@ CASES = {
 
 
 def test_every_rule_has_a_case():
-    assert set(CASES) | {"history"} == set(validate.RULES)
+    assert set(CASES) | {"history", "product-name"} == set(validate.RULES)   # these two need a base
 
 
 @pytest.mark.parametrize("rule", sorted(CASES))
@@ -289,6 +289,37 @@ def test_history_not_checked_without_base(run):
     assert run(alpha(), today=dt.date(2027, 6, 1)) == []
 
 
+# Product names, compared with the base branch.
+
+def test_product_name_typo_is_an_error(run):
+    problems = run(alpha(("name: Alpha IDE", "name: Alph IDE")), base=alpha())
+    [p] = problems
+    assert (p.rule, p.line, p.severity) == ("product-name", 2, "error")
+    assert p.message == "product name changed from 'Alpha IDE' to 'Alph IDE'."
+    assert "retitles all 4 of its events" in p.hint and "renamed_from: Alpha IDE" in p.hint
+
+
+def test_product_rename_confirmed_with_renamed_from(run):
+    head = alpha(("name: Alpha IDE\n", "name: Alpha Studio\nrenamed_from: Alpha IDE\n"))
+    assert run(head, base=alpha()) == []
+
+
+def test_renamed_from_must_name_the_old_name(run):
+    head = alpha(("name: Alpha IDE\n", "name: Alpha Studio\nrenamed_from: Alpha\n"))
+    [p] = run(head, base=alpha())
+    assert p.message == "product name changed from 'Alpha IDE' to 'Alpha Studio', but renamed_from says 'Alpha'."
+
+
+def test_renamed_from_left_in_after_the_rename_is_harmless(run):
+    renamed = alpha(("name: Alpha IDE\n", "name: Alpha Studio\nrenamed_from: Alpha IDE\n"))
+    assert run(renamed, base=renamed) == []
+
+
+def test_product_name_not_checked_for_a_new_product_or_without_base(run):
+    assert run(alpha(), base={"beta.yaml": ALPHA.replace("product: alpha", "product: beta")}) == []
+    assert run(alpha(("name: Alpha IDE", "name: Alph IDE"))) == []
+
+
 # The FAQ cases, applied to the converted sample.
 
 SAMPLE_ALPHA = (CONVERTED / "alpha.yaml").read_text(encoding="utf-8")
@@ -349,7 +380,7 @@ def test_cli_skips_history_when_base_has_no_schedule(tmp_path, monkeypatch, caps
     monkeypatch.chdir(tmp_path)
 
     assert validate.main(["--base-ref", "main", "--today", "2027-06-01"]) == 0
-    assert "main has no schedule/, so the history check is skipped" in capsys.readouterr().out
+    assert "main has no schedule/, so the history and product-name checks are skipped" in capsys.readouterr().out
 
 
 def test_cli_teamcity_reports_one_test_per_rule(tmp_path, monkeypatch, capsys):

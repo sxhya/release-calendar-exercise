@@ -34,6 +34,7 @@ RULES = {
     "same-day": "No two milestones of the same product on the same day (warning)",
     "weekend": "Nothing is frozen or published on a weekend (warning)",
     "history": "Milestones already published are not changed, removed or added",
+    "product-name": "A product is renamed only when the change confirms it with renamed_from",
 }
 SKIP_RULE = ("EAP numbers must run 1, 2, 3... without gaps. To skip an EAP, give it the dates of the next one "
              "and so on, then delete the last EAP; to skip the last EAP, just delete it. "
@@ -242,6 +243,25 @@ def check_history(head: Schedule, base: Schedule, today: dt.date) -> list[Proble
     return problems
 
 
+def check_names(head: Schedule, base: Schedule) -> list[Problem]:
+    """A product's name differs from the base branch only if renamed_from names the base branch's name."""
+    old = {p.id: p.name for p in base.products}
+    problems = []
+    for p in head.products:
+        was = old.get(p.id)
+        if was is None or p.name == was or p.renamed_from == was:
+            continue
+        msg = f"product name changed from '{was}' to '{p.name}'"
+        if p.renamed_from:
+            msg += f", but renamed_from says '{p.renamed_from}'"
+        n = sum(len(v.milestones) for v in p.versions)
+        problems.append(Problem("product-name", p.file, p.name_line, msg + ".",
+                                f"Event titles start with the product name, so this retitles all {n} of its events. "
+                                f"If it's a typo, change it back to '{was}'. If the rename is intended, confirm it "
+                                f"by adding the line: renamed_from: {was}"))
+    return problems
+
+
 def validate(schedule: Schedule, load_problems: list[Problem] | None = None, *,
              base: Schedule | None = None, today: dt.date | None = None) -> list[Problem]:
     c = _Checker()
@@ -249,8 +269,10 @@ def validate(schedule: Schedule, load_problems: list[Problem] | None = None, *,
     c.products(schedule.products)
     for p in schedule.products:
         c.product(p)
-    if base is not None and today is not None:
-        c.problems += check_history(schedule, base, today)
+    if base is not None:
+        c.problems += check_names(schedule, base)
+        if today is not None:
+            c.problems += check_history(schedule, base, today)
     return sorted(c.problems, key=lambda x: (x.file, x.line or 0, x.severity != "error"))
 
 
@@ -283,7 +305,7 @@ def load_and_validate(schedule_dir: Path, base_ref: str | None = None, on: dt.da
     if base_ref:
         base_dir = schedule_at(base_ref, os.path.relpath(schedule_dir.resolve(), Path.cwd()))
         if base_dir is None:
-            print(f"note: {base_ref} has no {schedule_dir}/, so the history check is skipped.")
+            print(f"note: {base_ref} has no {schedule_dir}/, so the history and product-name checks are skipped.")
         else:
             base = load_schedule(base_dir)[0]
     return schedule, validate(schedule, problems, base=base, today=on or today())
