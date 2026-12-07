@@ -1,7 +1,7 @@
 # 3. Sync to Google Calendar
 
 ```sh
-python -m release_calendar.sync [--apply] [--calendar ID] [--key key.json] [--adopt sample/adoption.yaml] [--max-deletes 5]
+python -m release_calendar.sync [--apply] [--calendar ID] [--key key.json] [--adopt sample/adoption.yaml] [--max-deletes 5] [--backup FILE.ics]
 ```
 
 The sync makes the calendar match the schedule exactly. Without `--apply` it only prints the plan. The calendar ID and key can also come from `RELEASE_SYNC_CALENDAR_ID` and `RELEASE_SYNC_KEY_FILE` / `RELEASE_SYNC_KEY_JSON`. Each event links to its product's file on GitHub; the link is built from the `origin` remote, and `--source-url` or `RELEASE_SYNC_SOURCE_URL` override it.
@@ -24,6 +24,7 @@ The plan is always computed from the whole current calendar, so the sync is idem
 **Safeguards.**
 - The sync refuses to run if the schedule has validation errors, or if no schedule files are found. That way, an empty or broken schedule can't wipe the calendar.
 - It refuses to run if more than `--max-deletes` events (default 5) would be deleted, and changes nothing. The message tells you which number to pass once you have reviewed the deletions.
+- With `--backup FILE.ics`, a run that is about to change the calendar first saves every event as it was, in a file that Google Calendar's import reads (Settings → Import & export → Import). Dry runs and runs with nothing to do write no file. The hidden keys are not saved, so re-imported events are unmanaged again; a later sync with `--adopt` can take them over.
 
 ## First sync: adoption
 
@@ -56,5 +57,5 @@ Without the adoption map, the plan would be 11 creates and 15 deletes, and the d
 ## TeamCity
 
 - **Validate** gets a read-only dry run step, so reviewers can see what the merge would change in the calendar. The step is informational: the calendar's current state must not fail a pull request.
-- **Sync calendar** runs `sync --apply` on the revision that passed Validate. Only one sync runs at a time. It has two triggers, both **off** until the cutover: one after each successful Validate on `main`, and one nightly at 03:00 Europe/Berlin, which reverts hand edits.
+- **Sync calendar** runs `sync --apply --backup …` on the revision that passed Validate, and keeps the backup as the build's artifact `backup/calendar-before-sync.ics`, so every run that changed the calendar has the state before it next to its log. Only one sync runs at a time. It has two triggers, both **off** until the cutover: one after each successful Validate on `main`, and one nightly at 03:00 Europe/Berlin, which reverts hand edits.
 - **Credentials:** the service-account key and the calendar ID are secure project parameters (`env.RELEASE_SYNC_KEY_JSON`, `env.RELEASE_SYNC_CALENDAR_ID`), stored as tokens like the GitHub token in Part 2. TeamCity masks them in build logs.

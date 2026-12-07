@@ -1,12 +1,14 @@
 """One-way sync: make the calendar match the schedule exactly.
 
     python -m release_calendar.sync [--apply] [--calendar ID] [--key FILE] [--adopt sample/adoption.yaml]
+                                    [--backup FILE.ics]
 
 Each milestone is one all-day event, found by its key (alpha/2027.1/eap1) in the event's
 private extended properties. The plan creates missing events, updates events that differ
 and deletes everything else, including events added by hand. Without --apply it only
 prints the plan. With --apply it applies the plan, re-reads the calendar and checks that
-nothing is left to do, so a second run changes nothing.
+nothing is left to do, so a second run changes nothing. With --backup, a run that is about
+to change the calendar first saves its events to an .ics file that Google Calendar can import.
 """
 from __future__ import annotations
 
@@ -19,7 +21,9 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TextIO
+from zoneinfo import ZoneInfo
 
+import icalendar
 import yaml
 
 from .model import Schedule, load_schedule
@@ -224,6 +228,41 @@ def load_adoption(path: Path) -> dict[str, str]:
     return data
 
 
+def _ics_time(t: dict):
+    """A Google start/end as an iCalendar value: a date, or a date-time in the event's own time zone."""
+    if "date" in t:
+        return dt.date.fromisoformat(t["date"])
+    value = dt.datetime.fromisoformat(t["dateTime"])
+    # A named zone, not just an offset, keeps a recurring series right across daylight saving time.
+    return value.astimezone(ZoneInfo(t["timeZone"])) if t.get("timeZone") else value
+
+
+def backup_ics(events: list[dict]) -> bytes:
+    """The events as an .ics file for Google Calendar's import. Hidden (extended) properties are not kept:
+    re-imported events are unmanaged, so a later sync with --adopt can take them over again."""
+    cal = icalendar.Calendar()
+    cal.add("prodid", "-//release-sync//backup//EN")
+    cal.add("version", "2.0")
+    for e in events:
+        ev = icalendar.Event()
+        ev.add("uid", e.get("iCalUID") or e["id"])
+        ev.add("summary", e.get("summary", ""))
+        ev.add("dtstart", _ics_time(e.get("start") or {}))
+        ev.add("dtend", _ics_time(e.get("end") or e.get("start") or {}))
+        if e.get("originalStartTime"):   # a moved occurrence of a series: same UID, which occurrence it replaces
+            ev.add("recurrence-id", _ics_time(e["originalStartTime"]))
+        for field_name in ("description", "location"):
+            if e.get(field_name):
+                ev.add(field_name, e[field_name])
+        ev.add("transp", "TRANSPARENT" if e.get("transparency") == "transparent" else "OPAQUE")
+        for line in e.get("recurrence") or []:   # "RRULE:...", "EXDATE;TZID=...:..." as Google stores them
+            for name, value in icalendar.Event.from_ical(f"BEGIN:VEVENT\r\n{line}\r\nEND:VEVENT\r\n").items():
+                ev.add(name, value, encode=False)
+        cal.add_component(ev)
+    cal.add_missing_timezones()
+    return cal.to_ical()
+
+
 def print_plan(plan: Plan, out: TextIO) -> None:
     width = max([len(c.key) for c in plan.changes if c.action != "delete"] +
                 [len(c.reason) for c in plan.changes if c.action == "delete"] + [0])
@@ -244,7 +283,8 @@ def apply_plan(plan: Plan, cal) -> None:
 
 
 def run(schedule: Schedule, cal, *, apply: bool = False, max_deletes: int = 5,
-        adopt: dict[str, str] | None = None, source_url: str = "schedule", out: TextIO) -> int:
+        adopt: dict[str, str] | None = None, source_url: str = "schedule", backup: Path | None = None,
+        out: TextIO) -> int:
     desired = desired_events(schedule, source_url)
     events = cal.list_events()
     plan = make_plan(desired, events, adopt)
@@ -264,6 +304,11 @@ def run(schedule: Schedule, cal, *, apply: bool = False, max_deletes: int = 5,
         print("Dry run: nothing was changed. Re-run with --apply to make these changes.", file=out)
         return 0
 
+    if backup:
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        backup.write_bytes(backup_ics(events))
+        print(f"Saved the {len(events)} event(s) as they were to {backup} (Google Calendar: "
+              "Settings → Import & export → Import).", file=out)
     apply_plan(plan, cal)
     print(f"Applied {len(plan.changes)} change(s).", file=out)
     after = make_plan(desired, cal.list_events(), adopt)
@@ -302,6 +347,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--apply", action="store_true", help="make the changes; without it nothing is changed")
     ap.add_argument("--max-deletes", type=int, default=5, help="refuse to run if more events would be deleted")
     ap.add_argument("--adopt", help="adoption map from the conversion, for the first sync")
+    ap.add_argument("--backup", help="before applying any change, save the calendar's events to this .ics file")
     ap.add_argument("--source-url", help="where the schedule lives, linked from every event "
                     "(default: $RELEASE_SYNC_SOURCE_URL, or the schedule folder on GitHub from the git remote)")
     a = ap.parse_args(argv)
@@ -322,7 +368,8 @@ def main(argv: list[str] | None = None) -> int:
     from .gcal import GoogleCalendar
     cal = GoogleCalendar.connect(calendar_id, a.key)
     adopt = load_adoption(Path(a.adopt)) if a.adopt else {}
-    return run(schedule, cal, apply=a.apply, max_deletes=a.max_deletes, adopt=adopt, source_url=a.source_url or default_source_url(),
+    return run(schedule, cal, apply=a.apply, max_deletes=a.max_deletes, adopt=adopt,
+               source_url=a.source_url or default_source_url(), backup=Path(a.backup) if a.backup else None,
                out=sys.stdout)
 
 
