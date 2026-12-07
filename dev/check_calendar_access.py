@@ -6,12 +6,13 @@ Creates a temporary event, reads it back and deletes it.
 """
 import datetime as dt
 import sys
+from pathlib import Path
 
-from google.oauth2 import service_account
-from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
-SCOPES = ["https://www.googleapis.com/auth/calendar"]
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from release_calendar.gcal import GoogleCalendar, credentials  # noqa: E402
+
 MARKER = {"private": {"release-sync-access-check": "1"}}
 
 
@@ -26,14 +27,12 @@ def hint(err: HttpError) -> str:
 
 
 def main(key_path: str, calendar_id: str) -> int:
-    creds = service_account.Credentials.from_service_account_file(key_path, scopes=SCOPES)
-    api = build("calendar", "v3", credentials=creds, cache_discovery=False)
-    events = api.events()
+    creds = credentials(key_path)
     print(f"service account: {creds.service_account_email}")
     step = "read the calendar"
     try:
-        cal = api.calendars().get(calendarId=calendar_id).execute()
-        print(f"ok   {step}: '{cal['summary']}', time zone {cal.get('timeZone')}")
+        cal = GoogleCalendar.connect(calendar_id, creds=creds)
+        print(f"ok   {step}: {cal.label}, time zone {cal.info.get('timeZone')}")
 
         step = "create an event"
         day = dt.date.today() + dt.timedelta(days=1)
@@ -41,16 +40,16 @@ def main(key_path: str, calendar_id: str) -> int:
                 "start": {"date": day.isoformat()},
                 "end": {"date": (day + dt.timedelta(days=1)).isoformat()},
                 "extendedProperties": MARKER}
-        created = events.insert(calendarId=calendar_id, body=body).execute()
+        created = cal.insert(body)
         print(f"ok   {step}")
 
         step = "read it back"
-        got = events.get(calendarId=calendar_id, eventId=created["id"]).execute()
+        got = cal.api.events().get(calendarId=calendar_id, eventId=created["id"]).execute()
         assert got.get("extendedProperties") == MARKER, "private properties were not kept"
         print(f"ok   {step}, private properties kept")
 
         step = "delete it"
-        events.delete(calendarId=calendar_id, eventId=created["id"]).execute()
+        cal.delete(created["id"])
         print(f"ok   {step}")
     except HttpError as err:
         print(f"FAIL {step}: HTTP {err.resp.status} {err.reason}. {hint(err)}")

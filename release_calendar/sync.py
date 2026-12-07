@@ -275,6 +275,12 @@ def run(schedule: Schedule, cal, *, apply: bool = False, max_deletes: int = 5,
     return 0
 
 
+def github_repo(url: str) -> str | None:
+    """owner/name from https://github.com/owner/name(.git) or git@github.com:owner/name(.git), else None."""
+    m = re.search(r"github\.com[:/]+([^/]+/[^/]+?)(?:\.git)?/?$", url)
+    return m[1] if m else None
+
+
 def default_source_url() -> str:
     """$RELEASE_SYNC_SOURCE_URL, else the schedule folder on GitHub according to the git remote, else "schedule"."""
     if os.environ.get("RELEASE_SYNC_SOURCE_URL"):
@@ -283,8 +289,8 @@ def default_source_url() -> str:
         remote = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
     except OSError:
         remote = ""
-    m = re.search(r"github\.com[:/]+([^/]+/[^/]+?)(?:\.git)?/?$", remote)
-    return f"https://github.com/{m[1]}/blob/main/schedule" if m else "schedule"
+    repo = github_repo(remote)
+    return f"https://github.com/{repo}/blob/main/schedule" if repo else "schedule"
 
 
 def main(argv: list[str] | None = None) -> int:

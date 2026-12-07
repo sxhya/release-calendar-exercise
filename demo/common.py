@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -87,20 +88,31 @@ def read_env() -> dict[str, str]:
     return values
 
 
-def calendar_config() -> tuple[str, str]:
-    """The service-account key file and the calendar ID; asks for them (and saves them) if not set yet."""
+def calendar_config(ask: bool = False) -> tuple[str, str]:
+    """The service-account key file and the calendar ID. If they are not set yet, or if ask, asks for them
+    (Enter keeps the current value), copies the key into ~/.config/release-sync/ and saves both."""
     env = read_env()
-    key, calendar = env.get("RELEASE_SYNC_KEY_FILE"), env.get("RELEASE_SYNC_CALENDAR_ID")
-    if not key or not calendar:
-        print(f"The test calendar is not configured yet ({ENV_FILE} is missing).")
+    key, calendar = env.get("RELEASE_SYNC_KEY_FILE", ""), env.get("RELEASE_SYNC_CALENDAR_ID", "")
+    if ask or not key or not calendar:
+        if not ask:
+            print(f"The test calendar is not configured yet ({ENV_FILE} is missing).")
         keys = sorted(CONFIG.glob("*.json"))
-        default = str(keys[0]) if len(keys) == 1 else ""
-        key = key or input(f"Service-account key file [{default}]: ").strip() or default
-        calendar = calendar or input("Calendar ID: ").strip()
-        if not key or not calendar or not Path(key).expanduser().exists():
-            fail("A key file that exists and a calendar ID are needed (demo/1_setup.py explains where to get them).")
-        save_secret(ENV_FILE, f"export RELEASE_SYNC_KEY_FILE={Path(key).expanduser()}\n"
-                              f"export RELEASE_SYNC_CALENDAR_ID={calendar}\n")
+        key = key or (str(keys[0]) if len(keys) == 1 else "")
+        key = input(f"Path to the service-account JSON key [{key}]: ").strip() or key
+        calendar = input(f"Calendar ID [{calendar}]: ").strip() or calendar
+        if not key or not calendar:
+            fail("Both the key file and the calendar ID are needed (demo/1_setup.py explains where to get them).")
+        src = Path(key).expanduser().resolve()
+        if not src.exists():
+            fail(f"{src} does not exist.")
+        dst = CONFIG.resolve() / src.name
+        if src != dst:
+            CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
+            shutil.copyfile(src, dst)
+            print(f"Copied the key to {dst}. You can delete the downloaded copy.")
+        dst.chmod(0o600)
+        save_secret(ENV_FILE, f"export RELEASE_SYNC_KEY_FILE={dst}\nexport RELEASE_SYNC_CALENDAR_ID={calendar}\n")
+        key = str(dst)
     key = str(Path(key).expanduser())
     os.environ["RELEASE_SYNC_KEY_FILE"], os.environ["RELEASE_SYNC_CALENDAR_ID"] = key, calendar
     return key, calendar
@@ -116,11 +128,12 @@ def run(*cmd: str, cwd: Path = ROOT, check: bool = True, capture: bool = True) -
 
 
 def repo_slug() -> str:
+    from release_calendar.sync import github_repo
     url = run("git", "remote", "get-url", "origin").stdout.strip()
-    m = re.search(r"github\.com[:/]+([^/]+/[^/]+?)(?:\.git)?/?$", url)
-    if not m:
+    slug = github_repo(url)
+    if not slug:
         fail(f"origin ({url}) is not a GitHub repository.")
-    return m[1]
+    return slug
 
 
 def gh_api(path: str, *args: str) -> object:

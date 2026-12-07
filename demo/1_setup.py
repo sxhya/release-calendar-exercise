@@ -23,8 +23,8 @@ import urllib.request
 from pathlib import Path
 
 from common import (CONFIG, ENV_FILE, GITHUB_TOKEN, PROJECT, ROOT, STATUS_CONTEXT, SYNC, TEAMCITY_TOKEN,
-                    TEAMCITY_URL, VALIDATE, TeamCity, confirm, fail, read_env, repo_slug, run, save_secret,
-                    step, wait_for_user)
+                    TEAMCITY_URL, VALIDATE, TeamCity, calendar_config, confirm, fail, read_env, repo_slug, run,
+                    save_secret, step, wait_for_user)
 
 
 def github_repo_ok(token: str, slug: str) -> bool:
@@ -75,23 +75,9 @@ def setup_calendar() -> None:
      (...@...iam.gserviceaccount.com) with "Make changes to events".
   5. Calendar settings → Integrate calendar → copy the Calendar ID.
 """)
-    env = read_env()
-    key = input(f"Path to the JSON key [{env.get('RELEASE_SYNC_KEY_FILE', '')}]: ").strip() or env.get("RELEASE_SYNC_KEY_FILE")
-    calendar = input(f"Calendar ID [{env.get('RELEASE_SYNC_CALENDAR_ID', '')}]: ").strip() or env.get("RELEASE_SYNC_CALENDAR_ID")
-    if not key or not calendar:
-        fail("Both the key and the calendar ID are needed.")
-    src = Path(key).expanduser().resolve()
-    if not src.exists():
-        fail(f"{src} does not exist.")
-    dst = CONFIG / src.name
-    if src != dst:
-        CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
-        shutil.copyfile(src, dst)
-        print(f"Copied the key to {dst}. You can delete the downloaded copy.")
-    dst.chmod(0o600)
-    save_secret(ENV_FILE, f"export RELEASE_SYNC_KEY_FILE={dst}\nexport RELEASE_SYNC_CALENDAR_ID={calendar}\n")
+    key, calendar = calendar_config(ask=True)
     print("Checking access (creates, reads back and deletes one test event)...")
-    if subprocess.run([sys.executable, "dev/check_calendar_access.py", str(dst), calendar], cwd=ROOT).returncode:
+    if subprocess.run([sys.executable, "dev/check_calendar_access.py", key, calendar], cwd=ROOT).returncode:
         fail("The service account can't use the calendar. Check step 4 (sharing).")
 
 

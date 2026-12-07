@@ -9,23 +9,12 @@ re-seeding gives the same calendar again.
 import argparse
 import datetime as dt
 import sys
+from pathlib import Path
 
 import icalendar
-from google.oauth2 import service_account
-from googleapiclient.discovery import build
 
-SCOPES = ["https://www.googleapis.com/auth/calendar"]
-
-
-def list_events(api, calendar_id):
-    events, token = [], None
-    while True:
-        page = api.events().list(calendarId=calendar_id, singleEvents=False, showDeleted=False,
-                                 maxResults=2500, pageToken=token).execute()
-        events += page.get("items", [])
-        token = page.get("nextPageToken")
-        if not token:
-            return events
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from release_calendar.gcal import GoogleCalendar  # noqa: E402
 
 
 def gcal_time(prop):
@@ -63,25 +52,24 @@ def main():
 
     with open(args.ics, "rb") as f:
         events = list(icalendar.Calendar.from_ical(f.read()).walk("VEVENT"))
-    creds = service_account.Credentials.from_service_account_file(args.key, scopes=SCOPES)
-    api = build("calendar", "v3", credentials=creds, cache_discovery=False)
-    name = api.calendars().get(calendarId=args.calendar_id).execute()["summary"]
+    cal = GoogleCalendar.connect(args.calendar_id, args.key)
+    name = cal.info.get("summary", "")
 
-    existing = list_events(api, args.calendar_id)
+    existing = cal.list_events()
     if existing:
         if not args.wipe:
             sys.exit(f"'{name}' already has {len(existing)} event(s). Re-run with --wipe to replace them.")
         if "test" not in name.lower():
             sys.exit(f"Refusing to wipe '{name}': --wipe only works on calendars whose name contains 'test'.")
         for e in existing:
-            api.events().delete(calendarId=args.calendar_id, eventId=e["id"]).execute()
+            cal.delete(e["id"])
         print(f"deleted {len(existing)} event(s)")
 
     for event in events:
         body = to_body(event)
-        api.events().import_(calendarId=args.calendar_id, body=body).execute()
+        cal.api.events().import_(calendarId=cal.calendar_id, body=body).execute(num_retries=3)
         print(f"imported  {body['start'].get('date') or body['start']['dateTime'][:16]:16}  {body['summary']}")
-    return 0 if len(list_events(api, args.calendar_id)) == len(events) else 1
+    return 0 if len(cal.list_events()) == len(events) else 1
 
 
 if __name__ == "__main__":

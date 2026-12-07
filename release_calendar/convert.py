@@ -15,12 +15,14 @@ import datetime as dt
 import re
 import sys
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import icalendar
 import yaml
+
+from .model import milestone_key, milestone_label, version_number
 
 TITLE_RE = re.compile(
     r"""^\s*
@@ -107,7 +109,7 @@ class Converter:
         self.report: dict[str, list[str]] = defaultdict(list)
 
     def label(self, product: str, version: str, kind: str, n: int | None) -> str:
-        return f"{self.names.get(product, product)} {version} {f'EAP {n}' if kind == 'eap' else 'Release'}"
+        return f"{self.names.get(product, product)} {version} {milestone_label(kind, n)}"
 
     def parse(self, s: Source) -> Entry | None:
         m = TITLE_RE.match(s.title)
@@ -190,8 +192,7 @@ class Converter:
 
 
 def _version_key(v: str) -> tuple[int, int]:
-    year, _, minor = v.partition(".")
-    return (int(year), int(minor)) if year.isdigit() and minor.isdigit() else (9999, 0)
+    return version_number(v) or (9999, 0)   # malformed versions go last; the validator reports them
 
 
 def _milestone_yaml(conv: Converter, e: Entry, indent: str, first: str) -> list[str]:
@@ -233,7 +234,7 @@ def adoption_yaml(products: dict[str, list[Entry]]) -> str:
     rows = {}
     for pid, entries in products.items():
         for e in entries:
-            key = f"{pid}/{e.version}/{f'eap{e.n}' if e.kind == 'eap' else 'release'}"
+            key = milestone_key(pid, e.version, e.kind, e.n)
             rows.setdefault(key, (pid, _version_key(e.version), e.kind != "eap", e.n or 0, e.src.uid))
     for key, (*_, uid) in sorted(rows.items(), key=lambda kv: kv[1]):
         lines.append(f"{key}: {uid}")
