@@ -46,8 +46,8 @@ DTEND;VALUE=DATE:20261209
 DTSTAMP:20261203T151200Z
 UID:4k7rq2m9c1fh8v0t3gq6nbe5os@google.com
 CREATED:20260611T081944Z
-DESCRIPTION:Release notes: https://wiki.example.com/alpha/2026.3\nGo/no-go
-  meeting the day before.
+DESCRIPTION:Release notes: https://wiki.example.com/alpha/2026.3\nGo/no-go 
+ meeting the day before.\nBranch: release/2026.3
 LAST-MODIFIED:20261117T143002Z
 LOCATION:
 SEQUENCE:1
@@ -104,7 +104,7 @@ DTSTAMP:20261203T151200Z
 UID:1p0d8s5e3u7j2b9k6lm4ahc0rg@google.com
 CREATED:20260922T120511Z
 DESCRIPTION:Beta Studio 2026.3 GA.\nRelease notes: https://wiki.example.com
- /beta/2026.3
+ /beta/2026.3\nRepo: github.com/example/beta-studio\nbranch: 263
 LAST-MODIFIED:20260922T120734Z
 LOCATION:
 SEQUENCE:0

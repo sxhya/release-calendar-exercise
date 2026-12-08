@@ -10,14 +10,20 @@ The sync makes the calendar match the schedule exactly. Without `--apply` it onl
 
 1. **Desired state.** Each milestone becomes one all-day event, shown as "free":
    - the title is `Alpha IDE 2027.1 EAP 1`, `Alpha IDE 2027.1 RC 1` or `Alpha IDE 2027.1.1 Release`;
-   - the description holds the freeze date, the note, and a link to the product's file in Git;
-   - the milestone key (`alpha/2027.1/eap1`) is stored in the event's private extended properties. People can't see or edit it in the calendar UI.
+   - the description holds the freeze date, the branch the build is cut from (with a link to it on GitHub), the note, and a link to the product's file in Git:
+     ```
+     Build freeze: 2027-04-09 (Fri)
+     Branch: release/2027.1 (https://github.com/example/alpha-ide/tree/release/2027.1)
+     ```
+   - the milestone key (`alpha/2027.1/eap1`) is stored in the event's private extended properties, and so are `repository` and `branch` when the schedule has them. People can't see or edit these properties in the calendar UI, but tools that read the calendar can.
 2. **Actual state.** The sync lists every event in the calendar. A recurring series counts as one event.
 3. **Plan.**
    - **Create:** keys that have no event yet.
    - **Update:** events whose title, dates, description, location, recurrence or busy/free status differ. Updates replace the whole event, so hand edits are reverted.
    - **Delete:** everything else. That includes events added by hand, keys no longer in the schedule, and extra copies of one key.
 4. **Apply** (with `--apply`). After applying, the sync re-reads the calendar and checks that the plan is now empty. If it isn't, it exits with code 4.
+
+A changed `repository` or `branch` is an update of every event it applies to. The first sync after the two fields were added updates every event once.
 
 The plan is always computed from the whole current calendar, so the sync is idempotent: a second run finds nothing to do. Events are matched by key, not by title or date, so moving a milestone is one update, and skipping the last EAP is one delete.
 

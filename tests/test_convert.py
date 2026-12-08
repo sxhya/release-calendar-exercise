@@ -113,6 +113,57 @@ def test_messy_report(tmp_path):
         assert text in report
 
 
+@pytest.mark.parametrize("description, expected", [
+    ("Release notes: x\nBranch: release/2026.3", ("Release notes: x", "release/2026.3", None)),
+    ("branch = 271-stable\nMoved.", ("Moved.", "271-stable", None)),
+    ("Repo: github.com/example/beta-studio", ("", None, "example/beta-studio")),
+    ("Repository: https://github.com/example/gamma.git", ("", None, "example/gamma")),
+    ("Repository: git@github.com:example/gamma.git", ("", None, "example/gamma")),
+    ("Branch: 271 (https://github.com/example/beta-studio/tree/271)", ("", "271", None)),   # the sync's own line
+    ("The branch: is cut on Friday", ("The branch: is cut on Friday", None, None)),
+])
+def test_stated_sources(description, expected):
+    assert convert.stated_sources(description) == expected
+
+
+def test_stated_lines_leave_the_note(tmp_path):
+    convert.run(ICS, FIXES, tmp_path)
+    alpha = (tmp_path / "alpha.yaml").read_text()
+    assert "Go/no-go meeting the day before.\n" in alpha and "Branch:" not in alpha and "Repo:" not in alpha
+
+
+def test_messy_branches_and_repositories(tmp_path):
+    messy = ROOT / "sample" / "messy"
+    report = convert.run(messy / "calendar-export.ics", messy / "conversion-fixes.yaml", tmp_path)
+    schedule, _ = model.load_schedule(tmp_path)
+    branches = {(p.id, v.version): v.branch for p in schedule.products for v in p.versions}
+    assert branches[("alpha", "2027.1.1")] == "release/2027.1.x"     # stated, replaces the convention
+    assert branches[("beta", "2027.1")] == "271"                     # conflict: the release event wins
+    assert branches[("beta", "2027.1.1")] == "271"                   # an update follows its major version
+    assert {p.id: p.repository for p in schedule.products}["gamma"] == "example/gamma-designer"
+    for text in ('Alpha IDE 2027.1.1: branch release/2027.1.x from "Alpha IDE 2027.1.1 Release", '
+                 "not release/2027.1 by convention.",
+                 'Beta Studio 2027.1: conflicting branches (2027-03-30 "Beta Studio 2027.1 RC2" says 271-stable; '
+                 '2027-04-08 "Beta Studio 2027.1 – Release" says 271). Used 271',
+                 '"Gamma Designer 2027.1 Release" says repository example/gamma; '
+                 "kept example/gamma-designer from the fixes file."):
+        assert text in report
+
+
+def test_stated_branch_of_a_major_version_carries_to_its_updates(tmp_path):
+    ics = tmp_path / "in.ics"
+    ics.write_bytes(b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + b"".join(
+        b"BEGIN:VEVENT\r\nUID:%d\r\nDTSTART;VALUE=DATE:%s\r\nSUMMARY:%s\r\nDESCRIPTION:%s\r\nEND:VEVENT\r\n"
+        % (i, day, title, desc) for i, (day, title, desc) in enumerate([
+            (b"20270330", b"Alpha IDE 2027.1 Release", b"Branch: main-271"),
+            (b"20270420", b"Alpha IDE 2027.1.1 Release", b"")])) + b"END:VCALENDAR\r\n")
+    fixes = tmp_path / "fixes.yaml"
+    fixes.write_text("products:\n  - {id: alpha, name: Alpha IDE, branch_pattern: 'release/{year}.{minor}'}\n")
+    convert.run(ics, fixes, tmp_path / "out")
+    [p] = model.load_schedule(tmp_path / "out")[0].products
+    assert [v.branch for v in p.versions] == ["main-271", "main-271"]
+
+
 def test_fix_for_unknown_event_is_rejected(tmp_path):
     fixes = tmp_path / "fixes.yaml"
     fixes.write_text(FIXES.read_text().replace("2m5e9s1dq8h4v0ck7tb3ngr6lu@google.com", "nope@google.com"))

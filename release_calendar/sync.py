@@ -21,6 +21,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TextIO
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import icalendar
@@ -32,13 +33,23 @@ from .validate import errors, validate
 KEY = "release-sync-key"
 MANAGED_BY = "managed-by"
 MARKER = "release-sync"
+REPOSITORY = "repository"     # private extended properties, set when the schedule has them
+BRANCH = "branch"
 
 EXIT_TOO_MANY_DELETES = 3
 EXIT_NOT_CONVERGED = 4
 
 
-def description(freeze: dt.date, note: str, source: str) -> str:
-    parts = [f"Build freeze: {freeze.isoformat()} ({freeze.strftime('%a')})"]
+def build_source(repository: str | None, branch: str | None) -> str:
+    """Where the build is cut from: 'Branch: release/2027.1 (https://github.com/example/alpha-ide/tree/release/2027.1)'."""
+    repo_url = f"https://github.com/{repository}" if repository else ""
+    if branch:
+        return f"Branch: {branch}" + (f" ({repo_url}/tree/{quote(branch, safe='/')})" if repo_url else "")
+    return f"Repository: {repo_url}" if repo_url else ""
+
+
+def description(freeze: dt.date, note: str, source: str, build: str = "") -> str:
+    parts = [f"Build freeze: {freeze.isoformat()} ({freeze.strftime('%a')})" + (f"\n{build}" if build else "")]
     if note:
         parts.append(note)
     parts.append(f"Managed in Git: {source}. Change the schedule there by pull request; "
@@ -51,13 +62,16 @@ def desired_events(schedule: Schedule, source_url: str) -> dict[str, dict]:
     out = {}
     for p, v, m in schedule.milestones():
         key = p.key(v, m)
+        private = {KEY: key, MANAGED_BY: MARKER}
+        private.update({k: x for k, x in ((REPOSITORY, p.repository), (BRANCH, v.branch)) if x})
         out[key] = {
             "summary": p.title(v, m),
-            "description": description(m.freeze, m.note, f"{source_url.rstrip('/')}/{p.id}.yaml"),
+            "description": description(m.freeze, m.note, f"{source_url.rstrip('/')}/{p.id}.yaml",
+                                       build_source(p.repository, v.branch)),
             "start": {"date": m.date.isoformat()},
             "end": {"date": (m.date + dt.timedelta(days=1)).isoformat()},
             "transparency": "transparent",
-            "extendedProperties": {"private": {KEY: key, MANAGED_BY: MARKER}},
+            "extendedProperties": {"private": private},
         }
     return out
 

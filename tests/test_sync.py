@@ -150,6 +150,48 @@ def test_dry_run_changes_nothing(schedule, adopt):
     assert cal.events == before and cal.calls == []
 
 
+def test_events_name_their_branch_and_repository(schedule):
+    desired = sync.desired_events(schedule, "https://example/schedule")
+    rc = desired["alpha/2027.1.1/rc1"]
+    assert rc["description"].startswith(
+        "Build freeze: 2027-04-09 (Fri)\n"
+        "Branch: release/2027.1 (https://github.com/example/alpha-ide/tree/release/2027.1)\n\n")
+    assert rc["extendedProperties"]["private"] == {sync.KEY: "alpha/2027.1.1/rc1", sync.MANAGED_BY: sync.MARKER,
+                                                   sync.REPOSITORY: "example/alpha-ide",
+                                                   sync.BRANCH: "release/2027.1"}
+    assert "Branch: 271 (https://github.com/example/beta-studio/tree/271)" in desired["beta/2027.1/eap1"]["description"]
+
+
+@pytest.mark.parametrize("repository, branch, expected", [
+    ("example/alpha-ide", "release/2027.1", "Branch: release/2027.1 (https://github.com/example/alpha-ide/tree/release/2027.1)"),
+    ("example/alpha-ide", "fix #1", "Branch: fix #1 (https://github.com/example/alpha-ide/tree/fix%20%231)"),
+    (None, "271", "Branch: 271"),
+    ("example/alpha-ide", None, "Repository: https://github.com/example/alpha-ide"),
+    (None, None, ""),
+])
+def test_build_source(repository, branch, expected):
+    assert sync.build_source(repository, branch) == expected
+
+
+def test_events_without_branch_or_repository(tmp_path):
+    (tmp_path / "alpha.yaml").write_text(
+        'product: alpha\nname: Alpha IDE\nversions:\n  - version: "2027.1"\n'
+        "    release: {freeze: 2027-03-23, date: 2027-03-30}\n")
+    [body] = sync.desired_events(model.load_schedule(tmp_path)[0], "https://example/schedule").values()
+    assert body["description"].startswith("Build freeze: 2027-03-23 (Tue)\n\nManaged in Git")
+    assert set(body["extendedProperties"]["private"]) == {sync.KEY, sync.MANAGED_BY}
+
+
+def test_a_new_branch_updates_the_events(schedule, adopt):
+    cal = synced(schedule, adopt)
+    for v in schedule.products[0].versions:
+        if v.version == "2027.1.1":
+            v.branch = "release/2027.1.x"
+    p = plan_for(schedule, cal, adopt)
+    assert sorted(c.key for c in p.changes) == ["alpha/2027.1.1/rc1", "alpha/2027.1.1/release"]
+    assert all(c.details == ["description", "hidden properties"] for c in p.changes)
+
+
 def test_apply_is_idempotent_and_keeps_event_ids(schedule, adopt):
     cal = seeded()
     adopted_ids = {e["id"] for e in cal.events.values() if e["iCalUID"] in adopt.values()}

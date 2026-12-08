@@ -75,6 +75,7 @@ It also has mess that the converter has to handle, and that the validator must a
 - **A skipped RC:** `SKIPPED – Gamma 2027.1 RC 2`. By the skip rule, RC 3 becomes RC 2.
 - **A timed RC:** `[GD] 2027.1 RC 3` at 15:00.
 - **An update after a newer major version:** Alpha IDE 2026.3.3 ships on Apr 6, after 2027.1. That's allowed.
+- **Branches and repositories written by hand** in descriptions, which the converter reads (see [Part 1](1-schedule.md#converting-the-sample-calendar)). Alpha 2027.1.1 states its own branch, `release/2027.1.x`, instead of the conventional one. Two Beta 2027.1 events disagree, `271` against `271-stable`. A Gamma event names a repository other than the configured one. The original sample also has two such lines, both matching the conventions.
 - **More events that aren't milestones:** a weekly "Release notes review", a "Gamma Designer 2027.1 kickoff", and a three-day "Alpha IDE 2027.1 bug bash".
 
 ```sh

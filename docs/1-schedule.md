@@ -78,7 +78,8 @@ The converter:
 - **Applies the reviewed corrections** from `sample/conversion-fixes.yaml`. Each one names its event by UID and gives a reason. These cover the planted 2072.1 typo and the copied release event that is really Beta Studio's.
 - **Applies the skip rule** to the `SKIPPED:` event, so Alpha's "EAP 4" becomes EAP 3.
 - **Sets freeze dates by convention**, because the old calendar has none: 2 working days before an EAP or an RC and 5 before a release. The product owners have to confirm them.
-- **Sets repositories and branches** from `sample/conversion-fixes.yaml`, because the old calendar has none either. Each product has a `repository` and a `branch_pattern` (Alpha: `release/{year}.{minor}`, Beta: `{yy}{minor}`, which gives `271`). An update gets its major version's branch. The product owners have to confirm these too.
+- **Sets repositories and branches** from `sample/conversion-fixes.yaml`, because the old calendar mostly doesn't have them. Each product has a `repository` and a `branch_pattern` (Alpha: `release/{year}.{minor}`, Beta: `{yy}{minor}`, which gives `271`). An update gets its major version's branch. The product owners have to confirm these too.
+- **Reads branches and repositories written into event descriptions**, as lines like `Branch: release/2026.3`, `branch = 271` or `Repo: github.com/example/beta-studio`. These lines are taken out of the note. A stated branch replaces the convention for its version, and the version's updates inherit it. If two events of a version disagree, the release event's branch wins. The repository in the conversion config always wins. Every disagreement, with a convention, between events, or with the config, is listed in the report.
 - **Writes `sample/adoption.yaml`**, which maps each milestone to the event it came from. The first sync uses it (Part 3).
 - **Prints a report** of every decision.
 
