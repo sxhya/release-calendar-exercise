@@ -27,8 +27,7 @@ versions:
     branch: "release/2027.1"
     eaps:
       - {n: 1, freeze: 2027-01-15, date: 2027-01-19}
-      - {n: 2, freeze: 2027-01-29, date: 2027-02-02}
-      - {n: 3, freeze: 2027-02-26, date: 2027-03-02}
+      - {n: 2, freeze: 2027-02-26, date: 2027-03-02}
     rcs:
       - {n: 1, freeze: 2027-03-12, date: 2027-03-16}
       - {n: 2, freeze: 2027-03-19, date: 2027-03-23}
