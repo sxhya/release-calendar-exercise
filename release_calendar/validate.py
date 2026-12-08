@@ -17,28 +17,31 @@ from collections import defaultdict
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from .model import DOC, Milestone, Problem, Product, Schedule, Version, load_schedule
+from .model import DOC, NUMBERED, Milestone, Problem, Product, Schedule, Version, load_schedule
 
 RULES = {
     "yaml": "Valid YAML without duplicate fields",
     "structure": "Required fields present, no unknown fields, valid dates",
-    "version-format": "Versions are quoted strings of the form YEAR.N",
+    "version-format": "Versions are quoted strings of the form YEAR.N, or YEAR.N.U for an update",
     "duplicate-product": "Each product ID and name is used once",
     "duplicate-version": "Each version appears once per product",
     "version-year": "A version's dates are within a year of its version year",
     "release-missing": "Every version has a release",
     "eap-numbering": "EAP numbers run 1..N without gaps or duplicates, in order",
-    "milestone-order": "Freeze before publication; EAPs in order; release after the last EAP",
-    "version-order": "A product's versions are released in version order",
+    "rc-numbering": "RC numbers run 1..N without gaps or duplicates, in order",
+    "milestone-order": "Freeze before publication; EAPs, then RCs, then the release, each in order",
+    "version-order": "Major versions are released in order; updates in order, after their major version",
     "release-conflict": "No two releases of the same product on the same day",
     "same-day": "No two milestones of the same product on the same day (warning)",
     "weekend": "Nothing is frozen or published on a weekend (warning)",
     "history": "Milestones already published are not changed, removed or added",
     "product-name": "A product is renamed only when the change confirms it with renamed_from",
 }
-SKIP_RULE = ("EAP numbers must run 1, 2, 3... without gaps. To skip an EAP, give it the dates of the next one "
-             "and so on, then delete the last EAP; to skip the last EAP, just delete it. "
-             f"See {DOC}#faq.")
+def skip_rule(kind: str) -> str:
+    k = NUMBERED[kind]
+    return (f"{k} numbers must run 1, 2, 3... without gaps. To skip an {k}, give it the dates of the next one "
+            f"and so on, then delete the last {k}; to skip the last {k}, just delete it. See {DOC}#faq.")
+
 
 
 class _Checker:
@@ -72,7 +75,8 @@ class _Checker:
         for v in p.versions:
             if id(v) not in self.skip:
                 self.release_missing(p, v)
-                self.eap_numbering(p, v)
+                for kind in NUMBERED:
+                    self.numbering(p, v, kind)
                 self.milestone_order(p, v)
         self.version_order(p)
         self.same_day(p)
@@ -96,19 +100,21 @@ class _Checker:
         number = v.number()
         if not number:
             return
-        year, minor = number
+        year, minor, update = number
         m = next((m for m in v.milestones if m.date and abs(m.date.year - year) > 1), None)
         if not m:
             return
         self.skip.add(id(v))
         self.suspect.append((p, v))
         guess = next((o for o in p.versions if o is not v and o.number()
-                      and o.number()[1] == minor and abs(m.date.year - o.number()[0]) <= 1), None)
+                      and o.number()[1:] == (minor, update) and abs(m.date.year - o.number()[0]) <= 1), None)
         if guess:
-            eaps = ", ".join(str(e.n) for e in guess.eaps if e.n) or "none"
-            hint = f"Did you mean {guess.version}? It has EAPs {eaps}. Move this {m.label} there."
+            kind = m.kind if m.kind in NUMBERED else "eap"
+            have = ", ".join(str(e.n) for e in guess.numbered(kind) if e.n) or "none"
+            hint = f"Did you mean {guess.version}? It has {NUMBERED[kind]}s {have}. Move this {m.label} there."
         else:
-            hint = f"Did you mean {m.date.year}.{minor}? Fix the version, or the date if the version is right."
+            hint = (f"Did you mean {m.date.year}.{minor}{f'.{update}' if update else ''}? "
+                    "Fix the version, or the date if the version is right.")
         self.add("version-year", p, m.line, f"{p.title(v, m)} is dated {m.date}, far from version year {year}.",
                  hint + " Other checks of this version are skipped until this is fixed.")
 
@@ -117,39 +123,40 @@ class _Checker:
             self.add("release-missing", p, v.line, f"{p.name} {v.version} has no release.",
                      "Add 'release: {freeze: ..., date: ...}', or delete the version if it was cancelled.")
 
-    def eap_numbering(self, p: Product, v: Version) -> None:
-        where = f"{p.name} {v.version}"
+    def numbering(self, p: Product, v: Version, kind: str) -> None:
+        """EAPs or RCs of one version: numbered 1..N, no gaps or duplicates, listed in order."""
+        where, k, rule, items = f"{p.name} {v.version}", NUMBERED[kind], f"{kind}-numbering", v.numbered(kind)
         seen: dict[int, Milestone] = {}
-        for e in v.eaps:
+        for e in items:
             if e.n is None:
                 continue
             if e.n in seen:
-                self.add("eap-numbering", p, e.line,
-                         f"{where}: EAP {e.n} appears twice (lines {seen[e.n].line} and {e.line}).",
-                         "Each EAP number is used once.")
+                self.add(rule, p, e.line,
+                         f"{where}: {k} {e.n} appears twice (lines {seen[e.n].line} and {e.line}).",
+                         f"Each {k} number is used once.")
             seen.setdefault(e.n, e)
         if not seen:
             return
         numbers = sorted(seen)
         gaps = []
         if numbers[0] != 1:
-            gaps.append((seen[numbers[0]], f"EAP numbers start at {numbers[0]}; the first EAP must be EAP 1",
+            gaps.append((seen[numbers[0]], f"{k} numbers start at {numbers[0]}; the first {k} must be {k} 1",
                          range(1, numbers[0])))
-        gaps += [(seen[b], f"EAP numbers jump from {a} to {b}", range(a + 1, b))
+        gaps += [(seen[b], f"{k} numbers jump from {a} to {b}", range(a + 1, b))
                  for a, b in zip(numbers, numbers[1:]) if b != a + 1]
         for e, msg, missing in gaps:
-            hint = SKIP_RULE
+            hint = skip_rule(kind)
             for sp, sv in self.suspect:
-                n = next((x.n for x in sv.eaps if sp is p and x.n in missing), None)
+                n = next((x.n for x in sv.numbered(kind) if sp is p and x.n in missing), None)
                 if n:
-                    hint += f"\nNote: {sv.version} has an EAP {n}; if '{sv.version}' is a typo for {v.version}, " \
+                    hint += f"\nNote: {sv.version} has an {k} {n}; if '{sv.version}' is a typo for {v.version}, " \
                             "fixing it closes this gap."
-            self.add("eap-numbering", p, e.line, f"{where}: {msg}.", hint)
-        listed = [e.n for e in v.eaps if e.n is not None]
+            self.add(rule, p, e.line, f"{where}: {msg}.", hint)
+        listed = [e.n for e in items if e.n is not None]
         if listed != sorted(listed) and len(listed) == len(set(listed)):
-            self.add("eap-numbering", p, v.eaps[0].line,
-                     f"{where}: EAPs are not listed in number order ({', '.join(map(str, listed))}).",
-                     "List them as EAP 1, EAP 2, ...")
+            self.add(rule, p, items[0].line,
+                     f"{where}: {k}s are not listed in number order ({', '.join(map(str, listed))}).",
+                     f"List them as {k} 1, {k} 2, ...")
 
     def milestone_order(self, p: Product, v: Version) -> None:
         for m in v.milestones:
@@ -157,12 +164,16 @@ class _Checker:
                 self.add("milestone-order", p, m.line,
                          f"{p.title(v, m)}: freeze {m.freeze} is not before the publication date {m.date}.",
                          "The build is cut on the freeze date and published on 'date'.")
-        ordered = sorted((e for e in v.eaps if e.n is not None), key=lambda e: e.n) + \
-            ([v.release] if v.release else [])
+        ordered = [m for kind in NUMBERED for m in sorted((e for e in v.numbered(kind) if e.n is not None),
+                                                          key=lambda e: e.n)] + ([v.release] if v.release else [])
         for prev, cur in zip(ordered, ordered[1:]):
             if prev.date and cur.date and cur.date <= prev.date:
-                hint = (f"The release comes after all EAPs: move it, or skip {prev.label} (see {DOC}#faq)."
-                        if cur.kind == "release" else "EAPs are published in number order.")
+                if cur.kind == "release":
+                    hint = f"The release comes after all EAPs and RCs: move it, or skip {prev.label} (see {DOC}#faq)."
+                elif cur.kind != prev.kind:
+                    hint = f"RCs come after all EAPs: move {cur.label}, or skip {prev.label} (see {DOC}#faq)."
+                else:
+                    hint = f"{NUMBERED[cur.kind]}s are published in number order."
                 self.add("milestone-order", p, cur.line,
                          f"{p.title(v, cur)} ({cur.date}) is not after {prev.label} ({prev.date}).", hint)
             elif prev.freeze and cur.freeze and cur.freeze <= prev.freeze:
@@ -171,18 +182,31 @@ class _Checker:
                          f"({prev.freeze}).", "Each build is cut after the previous one.")
 
     def version_order(self, p: Product) -> None:
+        """Major versions ship in order, and so do the updates of one major version, after it. An update of an
+        older major version (2026.3.2) may ship after a newer major version (2027.1)."""
         released = sorted((v for v in p.versions
                            if id(v) not in self.skip and v.number() and v.release and v.release.date),
                           key=Version.number)
-        for a, b in zip(released, released[1:]):
-            if b.release.date == a.release.date:
+        by_date: dict[dt.date, list[Version]] = defaultdict(list)
+        for v in released:
+            by_date[v.release.date].append(v)
+        for d, vs in sorted(by_date.items()):
+            for a, b in zip(vs, vs[1:]):
                 self.add("release-conflict", p, b.release.line,
-                         f"{p.name} {a.version} and {b.version} are both released on {b.release.date}.",
+                         f"{p.name} {a.version} and {b.version} are both released on {d}.",
                          "A product ships one release per day. Move one of them.")
-            elif b.release.date < a.release.date:
-                self.add("version-order", p, b.release.line,
-                         f"{p.name} {b.version} is released on {b.release.date}, before {a.version} "
-                         f"({a.release.date}).", "Versions are released in version order.")
+        majors = [v for v in released if v.number()[2] == 0]
+        lines: dict[tuple[int, int], list[Version]] = defaultdict(list)
+        for v in released:
+            lines[v.major].append(v)
+        for seq, hint in [(majors, "Major versions are released in version order.")] + \
+                [(vs, "An update is released after its major version and the updates before it.")
+                 for vs in lines.values()]:
+            for a, b in zip(seq, seq[1:]):
+                if b.release.date < a.release.date:
+                    self.add("version-order", p, b.release.line,
+                             f"{p.name} {b.version} is released on {b.release.date}, before {a.version} "
+                             f"({a.release.date}).", hint)
 
     def same_day(self, p: Product) -> None:
         by_date: dict[dt.date, list[tuple[Version, Milestone]]] = defaultdict(list)

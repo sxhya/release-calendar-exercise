@@ -4,7 +4,7 @@
 
 ## When not to do it
 
-- **During a freeze or release week.** The 2026.3 releases ship on Dec 8, and the office is closed Dec 24 – Jan 1. That leaves two windows: **Dec 9–18**, or **Jan 4–14**, before the first 2027.1 freeze on Jan 15.
+- **During a freeze or release week.** The 2026.3 releases ship on Dec 8, and the office is closed Dec 24 – Jan 1. That leaves **Dec 9–18**. In January the 2026.3.1 updates and the first 2027.1 EAP freeze on Jan 7, 8, 14 and 15, so only **Jan 4–6** is left, which is tight.
 - **While Validate is red on `main`,** or while the release managers haven't confirmed the conversion fixes and the freeze dates.
 - **When the dry run shows something nobody can explain:** a create (an event that wasn't adopted) or a delete without a known reason.
 - **When a release manager is away.** They confirm the dates and stay reachable for a day afterwards.
@@ -17,7 +17,7 @@
 | 2 | T−1 | Freeze manual edits. Export the calendar (Settings → Import & export) and attach the `.ics` to the cutover ticket. This export is the rollback copy. | The backup is attached |
 | 3 | T−1 | Convert the **fresh** export: `python -m release_calendar.convert export.ics --fixes … --adoption …`. Review the report and the fixes with both release managers, then merge them by pull request. | Validate is green on `main` |
 | 4 | T | Set people's access to the calendar to "See all event details". The service account keeps "Make changes to events". | Only the sync can edit |
-| 5 | T | Dry run against the real calendar: `python -m release_calendar.sync --adopt sample/adoption.yaml`. On the sample this gives 0 create, 11 update, 4 delete. | Every line is explained |
+| 5 | T | Dry run against the real calendar: `python -m release_calendar.sync --adopt sample/adoption.yaml`. On the sample this gives 0 create, 20 update, 4 delete. | Every line is explained |
 | 6 | T | Run the TeamCity build *Sync calendar* with the extra options `--adopt sample/adoption.yaml`. | "Verified: the calendar now matches the schedule." |
 | 7 | T | Run it again with no options. | "The calendar already matches the schedule." |
 | 8 | T | Turn on both triggers in `.teamcity/settings.kts` by pull request: after Validate on `main`, and nightly. Announce that the cutover is done. | |

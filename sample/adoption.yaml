@@ -1,13 +1,22 @@
 # Milestone key -> UID of the calendar event it came from.
 # Used once, by the first sync at cutover, to update those events instead of recreating them.
 alpha/2026.3/release: 4k7rq2m9c1fh8v0t3gq6nbe5os@google.com
+alpha/2026.3.1/rc1: a2nk7segspn43du8l54sk93b1b@google.com
+alpha/2026.3.1/release: ld9c5a1qgf0hkqkjv9oh31kgd4@google.com
 alpha/2027.1/eap1: 0b6vt3h8ma2qk5e9c1rs7lgd4p@google.com
 alpha/2027.1/eap2: 5hq8c2v7ko0n3tb6r9e1mj4ds8@google.com
 alpha/2027.1/eap3: 0e4hm7c1rq6v3kt9b2sn8dj5ou@google.com
+alpha/2027.1/rc1: rcbksvv11c9sekah0tjptfrouf@google.com
+alpha/2027.1/rc2: aia5b5k9bcbafmrm2p8gbhj4k6@google.com
 alpha/2027.1/release: 1du5k8q2ct7m4hr0e9vb6jn3sg@google.com
+alpha/2027.1.1/rc1: 990rt21dil3jbkpo5hgpof69s2@google.com
+alpha/2027.1.1/release: 3f22qns2d871aua964ddcvilp5@google.com
 beta/2026.3/release: 1p0d8s5e3u7j2b9k6lm4ahc0rg@google.com
+beta/2026.3.1/release: aqh8qebumn9qttvi0988e507ok@google.com
 beta/2027.1/eap1: 9fj3n6r0bt5d8kq2m7c4ve1sh0@google.com
 beta/2027.1/eap2: 2m5e9s1dq8h4v0ck7tb3ngr6lu@google.com
 beta/2027.1/eap3: 3sv6b0m4kd9h2qn8e1tc5jr7ga@google.com
 beta/2027.1/eap4: 7lb2r5d9sh3n0ve6kq1tm4cg8o@google.com
+beta/2027.1/rc1: 3un1e4ik7ra7b9mp0t9cl4aj2t@google.com
+beta/2027.1/rc2: shfau7da7i52c1mm6f9ns1ahln@google.com
 beta/2027.1/release: 9ac3s6h1vm8q2tk5e0dr7lb4nj@google.com

@@ -32,7 +32,7 @@ It reads the calendar, then creates, reads back and deletes an event. On the way
 
 ## Sample export
 
-`sample/calendar-export.ics` is a hand-edited release calendar for two fictional products, Alpha IDE and Beta Studio. It has 15 events from November 2026 to April 2027 and contains the three problems the task asks for:
+`sample/calendar-export.ics` is a hand-edited release calendar for two fictional products, Alpha IDE and Beta Studio. It has 24 events from November 2026 to April 2027: EAPs, release candidates (RCs) and releases of the 2026.3 and 2027.1 versions and of their updates (2026.3.1, 2027.1.1). It contains the three problems the task asks for:
 
 | Problem | Event |
 |---|---|
@@ -41,7 +41,7 @@ It reads the calendar, then creates, reads back and deletes an event. On the way
 | Release conflict | Two `Alpha IDE 2026.3 Release` events on 2026-12-08. The second one was copied for Beta Studio and never renamed: its description says "Beta Studio 2026.3 GA". |
 
 The export also contains everyday mess:
-- **Inconsistent titles:** `Alpha 2027.1 EAP2`, `[Beta Studio] 2027.1 EAP #1`, `beta studio 2027.1 eap 4`, `… – Release`.
+- **Inconsistent titles:** `Alpha 2027.1 EAP2`, `[Beta Studio] 2027.1 EAP #1`, `beta studio 2027.1 eap 4`, `Alpha IDE 2027.1 RC #2`, `beta studio 2027.1 release candidate 2`, `… – Release`.
 - **A timed event** where every other milestone is all-day.
 - **Three events that aren't milestones:**
   - a weekly recurring "Release sync" meeting;
@@ -52,4 +52,32 @@ To load the export into the test calendar (`--wipe` only works on calendars whos
 
 ```sh
 python dev/seed_test_calendar.py <key.json> <calendar-id> sample/calendar-export.ics --wipe
+```
+
+## A messier export
+
+`sample/messy/calendar-export.ics` has 42 events. It contains every event of the sample export, so the same two reviewed fixes apply (`sample/messy/conversion-fixes.yaml`). It adds a third product, Gamma Designer, and problems that the newer checks catch: RCs, update versions and the version format. After conversion, the validator reports these eight errors and no warnings:
+
+| Rule | Planted problem |
+|---|---|
+| `rc-numbering` | `Alpha IDE 2026.3.1 RC 3` was added as a respin, but there's no RC 2. |
+| `rc-numbering` | `Beta Studio 2027.1 RC2` was moved to Mar 30 by copying it, and the Mar 25 event was never deleted. |
+| `version-order` | `Alpha IDE 2026.3.2 Release` (Jan 14) comes before 2026.3.1 (Jan 21). |
+| `version-order` | `Beta Studio 2027.1.1 – Release` (Mar 31) comes before 2027.1 itself (Apr 8). |
+| `milestone-order` | `Alpha IDE 2027.1.1 RC2` (Apr 22) comes after the 2027.1.1 release (Apr 20). |
+| `milestone-order` | `Gamma Designer 2027.1 Release Candidate 1` (Feb 16) comes before `[GD] 2027.1 EAP 2` (Feb 23). |
+| `version-format` | `Gamma Designer 2026.4.0 Release`: a major version is written `2026.4`. |
+| `release-conflict` | Gamma Designer 2026.4.1 and 2027.1 are both released on Apr 15. |
+
+It also has mess that the converter has to handle, and that the validator must accept:
+
+- **More title variants:** `GAMMA 2027.1 — EAP 1`, `[GD] 2027.1 RC 3`, `alpha ide 2026.3.3 release`, `Gamma 2026.4.1 release`, and a misspelled product, `Beta Stuido 2026.3.1 RC1`. The misspelling is listed as an alias in the conversion config. Without the alias, the event wouldn't be recognized, and the sync would delete it.
+- **A skipped RC:** `SKIPPED – Gamma 2027.1 RC 2`. By the skip rule, RC 3 becomes RC 2.
+- **A timed RC:** `[GD] 2027.1 RC 3` at 15:00.
+- **An update after a newer major version:** Alpha IDE 2026.3.3 ships on Apr 6, after 2027.1. That's allowed.
+- **More events that aren't milestones:** a weekly "Release notes review", a "Gamma Designer 2027.1 kickoff", and a three-day "Alpha IDE 2027.1 bug bash".
+
+```sh
+python -m release_calendar.convert sample/messy/calendar-export.ics --fixes sample/messy/conversion-fixes.yaml --out /tmp/messy
+python -m release_calendar.validate --schedule /tmp/messy
 ```

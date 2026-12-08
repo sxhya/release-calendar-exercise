@@ -2,8 +2,10 @@
 # Format and FAQ: docs/1-schedule.md
 product: alpha
 name: Alpha IDE
+repository: example/alpha-ide
 versions:
   - version: "2026.3"
+    branch: "release/2026.3"
     release:
       freeze: 2026-12-01
       date: 2026-12-08
@@ -11,13 +13,37 @@ versions:
         Release notes: https://wiki.example.com/alpha/2026.3
         Go/no-go meeting the day before.
 
+  - version: "2026.3.1"
+    branch: "release/2026.3"
+    rcs:
+      - {n: 1, freeze: 2027-01-08, date: 2027-01-12}
+    release:
+      freeze: 2027-01-14
+      date: 2027-01-21
+      note: |
+        Bug-fix update of 2026.3.
+
   - version: "2027.1"
+    branch: "release/2027.1"
     eaps:
       - {n: 1, freeze: 2027-01-15, date: 2027-01-19}
       - {n: 2, freeze: 2027-01-29, date: 2027-02-02}
       - {n: 3, freeze: 2027-02-26, date: 2027-03-02}
+    rcs:
+      - {n: 1, freeze: 2027-03-12, date: 2027-03-16}
+      - {n: 2, freeze: 2027-03-19, date: 2027-03-23}
     release:
       freeze: 2027-03-23
       date: 2027-03-30
       note: |
         Target date. Confirm at the 2027.1 kickoff.
+
+  - version: "2027.1.1"
+    branch: "release/2027.1"
+    rcs:
+      - {n: 1, freeze: 2027-04-09, date: 2027-04-13}
+    release:
+      freeze: 2027-04-13
+      date: 2027-04-20
+      note: |
+        First bug-fix update of 2027.1.

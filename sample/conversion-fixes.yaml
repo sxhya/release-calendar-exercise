@@ -2,16 +2,25 @@
 # old calendar, and corrections reviewed by a person. Each fix names its event by UID.
 timezone: Europe/Berlin
 
+# The export has no repositories or branches. repository is the product's GitHub
+# repository (owner/name). branch_pattern names the branch a version's builds are cut
+# from, with {year}, {yy}, {minor} and {update}; an update (2027.1.1) uses its major
+# version's branch. Proposed, to be confirmed by the owners.
 products:
   - id: alpha
     name: Alpha IDE
     aliases: [Alpha]
+    repository: example/alpha-ide
+    branch_pattern: release/{year}.{minor}
   - id: beta
     name: Beta Studio
+    repository: example/beta-studio
+    branch_pattern: "{yy}{minor}"
 
 # The export has no freeze dates; proposed convention, to be confirmed by the owners.
 freeze_convention:
   eap_working_days: 2
+  rc_working_days: 2
   release_working_days: 5
 
 fixes:

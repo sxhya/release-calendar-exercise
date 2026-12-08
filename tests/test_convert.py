@@ -3,7 +3,7 @@ import datetime as dt
 import pytest
 from conftest import CONVERTED, ROOT
 
-from release_calendar import convert
+from release_calendar import convert, model
 
 ICS = ROOT / "sample" / "calendar-export.ics"
 FIXES = ROOT / "sample" / "conversion-fixes.yaml"
@@ -19,15 +19,16 @@ def test_conversion_output_is_unchanged(tmp_path):
 def test_adoption_follows_the_fixes_and_the_skip_rule(tmp_path):
     convert.run(ICS, FIXES, tmp_path / "out", tmp_path / "adoption.yaml")
     rows = dict(l.split(": ") for l in (tmp_path / "adoption.yaml").read_text().splitlines() if not l.startswith("#"))
-    assert len(rows) == 11
+    assert len(rows) == 20
     assert rows["alpha/2027.1/eap3"] == "0e4hm7c1rq6v3kt9b2sn8dj5ou@google.com"     # was "EAP 4"
     assert rows["beta/2026.3/release"] == "1p0d8s5e3u7j2b9k6lm4ahc0rg@google.com"   # the copied event
     assert "8rd1k4n7hv2c9qe5tm0bs3go6j@google.com" not in rows.values()              # the SKIPPED event
+    assert {"alpha/2027.1/rc2", "alpha/2027.1.1/release", "beta/2026.3.1/release"} <= rows.keys()
 
 
 def test_report(tmp_path):
     report = convert.run(ICS, FIXES, tmp_path / "out")
-    assert report.startswith("11 milestone(s) for 2 product(s).")
+    assert report.startswith("20 milestone(s) for 2 product(s).")
     for text in ('"Release sync" (recurring)', '"Alpha IDE 2026.3 retro"', '"Office closed"',
                  '"SKIPPED: Alpha IDE 2027.1 EAP 3"', "Alpha IDE 2027.1 EAP 4 becomes EAP 3",
                  "Beta Studio 2072.1 EAP 2 -> Beta Studio 2027.1 EAP 2",
@@ -42,6 +43,10 @@ def test_report_without_fixes_flags_the_duplicate(tmp_path):
 
 @pytest.mark.parametrize("title, expected", [
     ("Alpha IDE 2027.1 EAP 1", ("Alpha IDE", "2027.1", "1", None, False)),
+    ("Alpha IDE 2027.1.1 Release", ("Alpha IDE", "2027.1.1", None, "Release", False)),
+    ("Alpha 2026.3.1 RC1", ("Alpha", "2026.3.1", "1", None, False)),
+    ("Alpha IDE 2027.1 RC #2", ("Alpha IDE", "2027.1", "2", None, False)),
+    ("beta studio 2027.1 release candidate 2", ("beta studio", "2027.1", "2", None, False)),
     ("Alpha 2027.1 EAP2", ("Alpha", "2027.1", "2", None, False)),
     ("[Beta Studio] 2027.1 EAP #1", ("Beta Studio", "2027.1", "1", None, False)),
     ("beta studio 2027.1 eap 4", ("beta studio", "2027.1", "4", None, False)),
@@ -59,6 +64,25 @@ def test_non_milestone_titles(title):
     assert not convert.TITLE_RE.match(title)
 
 
+@pytest.mark.parametrize("title, kind", [("Alpha IDE 2027.1 EAP 1", "eap"), ("Alpha IDE 2027.1 RC 1", "rc"),
+                                         ("Alpha IDE 2027.1 Release Candidate 1", "rc"),
+                                         ("Alpha IDE 2027.1 Release", "release")])
+def test_title_kind(title, kind):
+    m = convert.TITLE_RE.match(title)
+    assert ("eap" if m["eap"] else "rc" if m["rc"] else "release") == kind
+
+
+def test_repository_and_branches(tmp_path):
+    convert.run(ICS, FIXES, tmp_path)
+    schedule, problems = model.load_schedule(tmp_path)
+    assert problems == []
+    branches = {(p.id, v.version): v.branch for p in schedule.products for v in p.versions}
+    assert branches[("alpha", "2027.1")] == branches[("alpha", "2027.1.1")] == "release/2027.1"
+    assert branches[("beta", "2026.3.1")] == "263"     # quoted in the file, so it stays a string
+    assert {p.id: p.repository for p in schedule.products} == {"alpha": "example/alpha-ide",
+                                                               "beta": "example/beta-studio"}
+
+
 @pytest.mark.parametrize("day, n, expected", [
     (dt.date(2027, 1, 19), 2, dt.date(2027, 1, 15)),   # across a weekend
     (dt.date(2027, 3, 30), 5, dt.date(2027, 3, 23)),
@@ -74,6 +98,19 @@ def test_reading_the_export():
     assert timed.timed and timed.start == dt.date(2027, 1, 21)
     assert sources["Release sync"].recurring
     assert sources["Office closed"].days == 9
+
+
+def test_messy_report(tmp_path):
+    messy = ROOT / "sample" / "messy"
+    report = convert.run(messy / "calendar-export.ics", messy / "conversion-fixes.yaml", tmp_path)
+    assert report.startswith("34 milestone(s) for 3 product(s).")
+    for text in ("Gamma Designer 2027.1 RC 3 becomes RC 2",              # the skip rule, for an RC
+                 '"Beta Stuido 2026.3.1 RC1" -> "Beta Studio 2026.3.1 RC 1"',   # a misspelling, via an alias
+                 '"GAMMA 2027.1 — EAP 1" -> "Gamma Designer 2027.1 EAP 1"',
+                 '"Beta Studio 2027.1 RC2" duplicates the event of 2027-03-25',
+                 '"[GD] 2027.1 RC 3"', '"Release notes review" (recurring)', '"Alpha IDE 2027.1 bug bash"',
+                 '"Gamma Designer 2027.1 kickoff" (not an EAP, RC or release title)'):
+        assert text in report
 
 
 def test_fix_for_unknown_event_is_rejected(tmp_path):

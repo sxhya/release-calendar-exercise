@@ -2,7 +2,7 @@
 
     python3 demo/2_seed_calendar.py [--yes]
 
-Deletes every event in the test calendar and loads the 15 events of sample/calendar-export.ics,
+Deletes every event in the test calendar and loads the 24 events of sample/calendar-export.ics,
 with their original UIDs. Run it again at any time to start over; it is also the rollback for
 the cutover rehearsal (demo/3_cutover.py).
 """
@@ -27,7 +27,7 @@ def main() -> int:
     cal = GoogleCalendar.connect(calendar, key)
     events = cal.list_events()
     step(f"Calendar {cal.label}: {len(events)} event(s) now")
-    if not confirm(f"Delete them all and load the 15 events of {ICS}?", a.yes):
+    if not confirm(f"Delete them all and load the 24 events of {ICS}?", a.yes):
         return 1
     if subprocess.run([sys.executable, "dev/seed_test_calendar.py", key, calendar, ICS, "--wipe"], cwd=ROOT).returncode:
         fail("Seeding failed (see above).")

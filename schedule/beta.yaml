@@ -2,8 +2,10 @@
 # Format and FAQ: docs/1-schedule.md
 product: beta
 name: Beta Studio
+repository: example/beta-studio
 versions:
   - version: "2026.3"
+    branch: "263"
     release:
       freeze: 2026-12-01
       date: 2026-12-08
@@ -11,7 +13,12 @@ versions:
         Beta Studio 2026.3 GA.
         Release notes: https://wiki.example.com/beta/2026.3
 
+  - version: "2026.3.1"
+    branch: "263"
+    release: {freeze: 2027-01-07, date: 2027-01-14}
+
   - version: "2027.1"
+    branch: "271"
     eaps:
       - n: 1
         freeze: 2027-01-19
@@ -21,4 +28,7 @@ versions:
       - {n: 2, freeze: 2027-02-02, date: 2027-02-04}
       - {n: 3, freeze: 2027-02-16, date: 2027-02-18}
       - {n: 4, freeze: 2027-03-02, date: 2027-03-04}
+    rcs:
+      - {n: 1, freeze: 2027-03-16, date: 2027-03-18}
+      - {n: 2, freeze: 2027-03-23, date: 2027-03-25}
     release: {freeze: 2027-04-01, date: 2027-04-08}

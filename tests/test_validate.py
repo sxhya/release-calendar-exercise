@@ -77,6 +77,31 @@ def test_unfixed_conversion_has_exactly_the_three_planted_problems(tmp_path):
     assert msgs["version-year"] == "Beta Studio 2072.1 EAP 2 is dated 2027-02-04, far from version year 2072."
 
 
+MESSY = ROOT / "sample" / "messy"
+MESSY_PROBLEMS = [   # (file, rule, message): what the messier export plants, with the reviewed fixes applied
+    ("alpha.yaml", "rc-numbering", "Alpha IDE 2026.3.1: RC numbers jump from 1 to 3."),
+    ("alpha.yaml", "version-order", "Alpha IDE 2026.3.2 is released on 2027-01-14, before 2026.3.1 (2027-01-21)."),
+    ("alpha.yaml", "milestone-order", "Alpha IDE 2027.1.1 Release (2027-04-20) is not after RC 2 (2027-04-22)."),
+    ("beta.yaml", "rc-numbering", "Beta Studio 2027.1: RC 2 appears twice (lines 35 and 36)."),
+    ("beta.yaml", "version-order", "Beta Studio 2027.1.1 is released on 2027-03-31, before 2027.1 (2027-04-08)."),
+    ("gamma.yaml", "milestone-order", "Gamma Designer 2027.1 RC 1 (2027-02-16) is not after EAP 2 (2027-02-23)."),
+    ("gamma.yaml", "release-conflict", "Gamma Designer 2026.4.1 and 2027.1 are both released on 2027-04-15."),
+    ("gamma.yaml", "version-format", "Gamma Designer: version '2026.4.0' must be written as '2026.4'."),   # sorts last
+]
+
+
+def test_messy_export_has_exactly_the_planted_problems(tmp_path):
+    convert.run(MESSY / "calendar-export.ics", MESSY / "conversion-fixes.yaml", tmp_path)
+    problems = check(tmp_path)
+    assert [(p.file, p.rule, p.message) for p in problems] == MESSY_PROBLEMS
+
+
+def test_messy_export_without_fixes_adds_the_three_original_problems(tmp_path):
+    convert.run(MESSY / "calendar-export.ics", MESSY / "conversion-fixes.yaml", tmp_path, apply_fixes=False)
+    rules = sorted(p.rule for p in check(tmp_path))
+    assert rules == sorted([r for _, r, _ in MESSY_PROBLEMS] + ["duplicate-version", "eap-numbering", "version-year"])
+
+
 TYPO = """
 product: beta
 name: Beta Studio
@@ -105,6 +130,9 @@ CASES = {
     "release-missing": (alpha(("    release: {freeze: 2027-03-23, date: 2027-03-30}\n", "")), 4,
                         "Alpha IDE 2027.1 has no release", "error"),
     "eap-numbering": (alpha(("{n: 3,", "{n: 4,")), 8, "EAP numbers jump from 2 to 4", "error"),
+    "rc-numbering": (alpha(("    release:", "    rcs:\n      - {n: 2, freeze: 2027-03-12, date: 2027-03-16}\n"
+                                           "    release:")), 10,
+                     "RC numbers start at 2; the first RC must be RC 1", "error"),
     "milestone-order": (alpha(("freeze: 2027-01-29, date: 2027-02-02", "freeze: 2027-02-02, date: 2027-02-02")), 7,
                         "freeze 2027-02-02 is not before the publication date 2027-02-02", "error"),
     "version-order": (alpha(extra=NEXT.replace("freeze: 2027-07-13, date: 2027-07-20",
@@ -206,6 +234,73 @@ def test_release_not_after_last_eap(run):
     [p] = find(problems, "milestone-order", line=9)
     assert p.message == "Alpha IDE 2027.1 Release (2027-03-01) is not after EAP 3 (2027-03-02)."
     assert "skip EAP 3" in p.hint
+
+
+RCS = ("    release:", "    rcs:\n"
+                       "      - {n: 1, freeze: 2027-03-12, date: 2027-03-16}\n"
+                       "      - {n: 2, freeze: 2027-03-19, date: 2027-03-23}\n"
+                       "    release:")
+#  with RCS: line 10/11: RC 1/2;  12: release
+
+
+def test_rcs_between_last_eap_and_release_are_clean(run):
+    assert run(alpha(RCS)) == []
+
+
+def test_rc_not_after_last_eap(run):
+    problems = run(alpha(RCS, ("freeze: 2027-03-12, date: 2027-03-16", "freeze: 2027-02-24, date: 2027-02-26")))
+    [p] = find(problems, "milestone-order", line=10)
+    assert p.message == "Alpha IDE 2027.1 RC 1 (2027-02-26) is not after EAP 3 (2027-03-02)."
+    assert "RCs come after all EAPs" in p.hint
+
+
+def test_release_not_after_last_rc(run):
+    problems = run(alpha(RCS, ("freeze: 2027-03-23, date: 2027-03-30", "freeze: 2027-03-15, date: 2027-03-22")))
+    [p] = find(problems, "milestone-order", line=12)
+    assert p.message == "Alpha IDE 2027.1 Release (2027-03-22) is not after RC 2 (2027-03-23)."
+    assert "skip RC 2" in p.hint
+
+
+def test_rc_gap_explains_the_skip_rule(run):
+    problems = run(alpha(RCS, ("{n: 2, freeze: 2027-03-19", "{n: 3, freeze: 2027-03-19")))
+    [p] = find(problems, "rc-numbering", line=11)
+    assert p.message == "Alpha IDE 2027.1: RC numbers jump from 1 to 3."
+    assert "To skip an RC" in p.hint
+
+
+UPDATE = """
+  - version: "2027.1.1"
+    rcs:
+      - {n: 1, freeze: 2027-04-09, date: 2027-04-13}
+    release: {freeze: 2027-04-13, date: 2027-04-20}
+"""
+#  appended to ALPHA (+ NEXT): - version "2027.1.1", then RC 1, release
+
+
+def test_update_after_its_major_version_is_clean(run):
+    assert run(alpha(extra=UPDATE)) == []
+
+
+def test_update_of_older_version_may_follow_a_newer_major_version(run):
+    late = UPDATE.replace("freeze: 2027-04-09, date: 2027-04-13", "freeze: 2027-07-26, date: 2027-07-28") \
+                 .replace("freeze: 2027-04-13, date: 2027-04-20", "freeze: 2027-07-27, date: 2027-08-03")
+    assert run(alpha(extra=NEXT + late)) == []      # 2027.1.1 ships after 2027.2
+
+
+def test_update_before_its_major_version(run):
+    early = UPDATE.replace("freeze: 2027-04-09, date: 2027-04-13", "freeze: 2027-03-09, date: 2027-03-11") \
+                  .replace("freeze: 2027-04-13, date: 2027-04-20", "freeze: 2027-03-15, date: 2027-03-18")
+    [p] = find(run(alpha(extra=early)), "version-order")
+    assert p.message == "Alpha IDE 2027.1.1 is released on 2027-03-18, before 2027.1 (2027-03-30)."
+    assert "after its major version" in p.hint
+
+
+def test_updates_in_order(run):
+    second = UPDATE.replace('"2027.1.1"', '"2027.1.2"').replace("2027-04-09, date: 2027-04-13",
+                                                                "2027-04-02, date: 2027-04-06") \
+                   .replace("freeze: 2027-04-13, date: 2027-04-20", "freeze: 2027-04-06, date: 2027-04-13")
+    [p] = find(run(alpha(extra=UPDATE + second)), "version-order")
+    assert p.message == "Alpha IDE 2027.1.2 is released on 2027-04-13, before 2027.1.1 (2027-04-20)."
 
 
 def test_freeze_order_between_milestones(run):

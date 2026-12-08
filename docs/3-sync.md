@@ -9,7 +9,7 @@ The sync makes the calendar match the schedule exactly. Without `--apply` it onl
 ## How it works
 
 1. **Desired state.** Each milestone becomes one all-day event, shown as "free":
-   - the title is `Alpha IDE 2027.1 EAP 1`;
+   - the title is `Alpha IDE 2027.1 EAP 1`, `Alpha IDE 2027.1 RC 1` or `Alpha IDE 2027.1.1 Release`;
    - the description holds the freeze date, the note, and a link to the product's file in Git;
    - the milestone key (`alpha/2027.1/eap1`) is stored in the event's private extended properties. People can't see or edit it in the calendar UI.
 2. **Actual state.** The sync lists every event in the calendar. A recurring series counts as one event.
@@ -34,25 +34,27 @@ The old events have no keys. `--adopt sample/adoption.yaml`, written by the conv
 ~ update  beta/2026.3/release         2026-12-08  adopted "Alpha IDE 2026.3 Release"; title "Alpha IDE 2026.3 Release" -> "Beta Studio 2026.3 Release"; description
 ~ update  beta/2027.1/eap1            2027-01-21  adopted "[Beta Studio] 2027.1 EAP #1"; title "[Beta Studio] 2027.1 EAP #1" -> "Beta Studio 2027.1 EAP 1"; 2027-01-21 10:00 -> all-day 2027-01-21; description; shown as busy -> free
 ~ update  alpha/2027.1/eap3           2027-03-02  adopted "Alpha IDE 2027.1 EAP 4"; title "Alpha IDE 2027.1 EAP 4" -> "Alpha IDE 2027.1 EAP 3"; description
+~ update  alpha/2027.1/rc2            2027-03-23  adopted "Alpha IDE 2027.1 RC #2"; title "Alpha IDE 2027.1 RC #2" -> "Alpha IDE 2027.1 RC 2"; description
+~ update  alpha/2027.1.1/release      2027-04-20  adopted "Alpha IDE 2027.1.1 Release"; description
 ...
 - delete  recurring, not in schedule  2026-11-02  "Release sync"
 - delete  not in schedule             2026-12-17  "Alpha IDE 2026.3 retro"
 - delete  not in schedule             2026-12-24  "Office closed"
 - delete  not in schedule             2027-02-16  "SKIPPED: Alpha IDE 2027.1 EAP 3"
-0 create, 11 update, 4 delete, 0 unchanged
+0 create, 20 update, 4 delete, 0 unchanged
 ```
 
-Without the adoption map, the plan would be 11 creates and 15 deletes, and the delete limit stops it. After the first sync every event has its key, and the map isn't needed any more.
+Without the adoption map, the plan would be 20 creates and 24 deletes, and the delete limit stops it. After the first sync every event has its key, and the map isn't needed any more.
 
 ## Verified on the test calendar
 
 | Run | Result |
 |---|---|
-| First sync with `--adopt` | 0 create, 11 update, 4 delete; verified |
+| First sync with `--adopt` | 0 create, 20 update, 4 delete; verified |
 | Second sync | "The calendar already matches the schedule." No API writes. |
 | An event edited by hand in the calendar | 1 update; reverted |
 | An empty `schedule/` | Refused |
-| Without `--adopt` | Refused: 15 deletes, more than the limit of 5 |
+| Without `--adopt` | Refused: 24 deletes, more than the limit of 5 |
 
 ## TeamCity
 

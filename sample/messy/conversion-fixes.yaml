@@ -1,0 +1,39 @@
+# Input for release_calendar.convert on the messier export (sample/messy/calendar-export.ics).
+# The export contains every event of sample/calendar-export.ics, so its two reviewed fixes
+# apply here too. Nothing else is fixed: the remaining problems are left for the validator.
+timezone: Europe/Berlin
+
+products:
+  - id: alpha
+    name: Alpha IDE
+    aliases: [Alpha]
+    repository: example/alpha-ide
+    branch_pattern: release/{year}.{minor}
+  - id: beta
+    name: Beta Studio
+    aliases: [Beta Stuido]          # misspelled in one event title
+    repository: example/beta-studio
+    branch_pattern: "{yy}{minor}"
+  - id: gamma
+    name: Gamma Designer
+    aliases: [Gamma, GD]
+    repository: example/gamma-designer
+    branch_pattern: release/{year}.{minor}
+
+freeze_convention:
+  eap_working_days: 2
+  rc_working_days: 2
+  release_working_days: 5
+
+fixes:
+  - uid: 2m5e9s1dq8h4v0ck7tb3ngr6lu@google.com   # Beta Studio 2072.1 EAP 2
+    set: {version: "2027.1"}
+    why: >-
+      Transposed digits. 2027-02-04 lies between Beta Studio 2027.1 EAP 1 and
+      EAP 3, and 2027.1 has no other EAP 2.
+
+  - uid: 1p0d8s5e3u7j2b9k6lm4ahc0rg@google.com   # the second "Alpha IDE 2026.3 Release"
+    set: {product: beta}
+    why: >-
+      Copied from Alpha's event and never renamed; the description says
+      "Beta Studio 2026.3 GA" and links to Beta's release notes.

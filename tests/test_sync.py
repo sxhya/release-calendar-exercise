@@ -117,13 +117,15 @@ def find(cal: FakeCalendar, key: str) -> dict:
 
 def test_first_sync_with_adoption_updates_in_place(schedule, adopt):
     p = plan_for(schedule, seeded(), adopt)
-    assert (p.count("create"), p.count("update"), p.count("delete")) == (0, 11, 4)
+    assert (p.count("create"), p.count("update"), p.count("delete")) == (0, 20, 4)
     deleted = sorted(c.title for c in p.changes if c.action == "delete")
     assert deleted == ["Alpha IDE 2026.3 retro", "Office closed", "Release sync", "SKIPPED: Alpha IDE 2027.1 EAP 3"]
     upd = {c.key: c for c in p.changes if c.action == "update"}
     assert 'title "Alpha IDE 2026.3 Release" -> "Beta Studio 2026.3 Release"' in upd["beta/2026.3/release"].details
     assert 'title "Alpha IDE 2027.1 EAP 4" -> "Alpha IDE 2027.1 EAP 3"' in upd["alpha/2027.1/eap3"].details
     assert any("all-day 2027-01-21" in d for d in upd["beta/2027.1/eap1"].details)   # timed -> all-day
+    assert 'title "Alpha IDE 2027.1 RC #2" -> "Alpha IDE 2027.1 RC 2"' in upd["alpha/2027.1/rc2"].details
+    assert 'title "Alpha 2026.3.1 RC1" -> "Alpha IDE 2026.3.1 RC 1"' in upd["alpha/2026.3.1/rc1"].details
     assert all(c.details[0].startswith("adopted ") for c in upd.values())
 
 
@@ -131,10 +133,10 @@ def test_first_sync_without_adoption_is_blocked_by_delete_limit(schedule):
     cal = seeded()
     before = copy.deepcopy(cal.events)
     p = plan_for(schedule, cal)
-    assert (p.count("create"), p.count("update"), p.count("delete")) == (11, 0, 15)
+    assert (p.count("create"), p.count("update"), p.count("delete")) == (20, 0, 24)
     code, text = run(schedule, cal, apply=True, max_deletes=5)
     assert code == sync.EXIT_TOO_MANY_DELETES
-    assert "re-run with --max-deletes 15" in text
+    assert "re-run with --max-deletes 24" in text
     assert cal.events == before and cal.calls == []
 
 
@@ -143,7 +145,7 @@ def test_dry_run_changes_nothing(schedule, adopt):
     before = copy.deepcopy(cal.events)
     code, text = run(schedule, cal, adopt=adopt)
     assert code == 0
-    assert "0 create, 11 update, 4 delete, 0 unchanged" in text
+    assert "0 create, 20 update, 4 delete, 0 unchanged" in text
     assert "Dry run: nothing was changed" in text
     assert cal.events == before and cal.calls == []
 
@@ -167,7 +169,7 @@ def test_apply_is_idempotent_and_keeps_event_ids(schedule, adopt):
 def test_fresh_calendar_gets_all_events(schedule):
     cal = FakeCalendar()
     code, text = run(schedule, cal, apply=True)
-    assert code == 0 and len(cal.events) == 11
+    assert code == 0 and len(cal.events) == 20
     assert plan_for(schedule, cal).empty
 
 
@@ -249,7 +251,7 @@ def test_adoption_map_is_harmless_after_cutover(schedule, adopt):
 def test_output_format(schedule, adopt):
     code, text = run(schedule, seeded(), adopt=adopt)
     lines = text.splitlines()
-    assert lines[0] == "Calendar 'fake': 15 event(s). Schedule: 11 milestone(s)."
+    assert lines[0] == "Calendar 'fake': 24 event(s). Schedule: 20 milestone(s)."
     assert any(l.startswith("~ update  beta/2026.3/release") for l in lines)
     assert any(l.startswith("- delete  recurring, not in schedule") and '"Release sync"' in l for l in lines)
 
@@ -260,7 +262,7 @@ def test_backup_saves_the_calendar_before_the_first_change(schedule, adopt, tmp_
     backup = tmp_path / "artifacts" / "before-sync.ics"
     cal = seeded()
     code, text = run(schedule, cal, apply=True, adopt=adopt, backup=backup)
-    assert code == 0 and f"Saved the 15 event(s) as they were to {backup}" in text
+    assert code == 0 and f"Saved the 24 event(s) as they were to {backup}" in text
     assert text.index("Saved the") < text.index("Applied")
     # It reads back as the export the calendar was seeded from: titles, dates, times, descriptions, series.
     assert convert.read_ics(backup, "Europe/Berlin") == convert.read_ics(ICS, "Europe/Berlin")

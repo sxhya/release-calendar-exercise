@@ -14,19 +14,22 @@ python -m release_calendar.validate [--base-ref origin/main] [--today YYYY-MM-DD
 |---|---|---|
 | `yaml` | Valid YAML with no duplicate fields. YAML silently keeps only the last of two duplicate fields. | error |
 | `structure` | Required fields, unknown fields (with a "did you mean"), real dates, product ID equal to the file name | error |
-| `version-format` | `"YEAR.N"`, quoted | error |
+| `version-format` | `"YEAR.N"`, or `"YEAR.N.U"` for an update, quoted; `YEAR.N.0` is written `YEAR.N` | error |
 | `duplicate-product` | Product IDs and names are unique | error |
 | `duplicate-version` | A version appears once per product | error |
 | `version-year` | Dates are within a year of the version year, which catches the 2072.1 typo | error |
 | `release-missing` | Every version has a release | error |
 | `eap-numbering` | EAPs are numbered 1..N with no gaps or duplicates, and listed in order | error |
-| `milestone-order` | Freeze comes before publication; EAPs are in order; the release comes after the last EAP | error |
-| `version-order` | A product's versions are released in version order | error |
+| `rc-numbering` | The same for RCs | error |
+| `milestone-order` | Freeze comes before publication; EAPs, then RCs, then the release, each in order | error |
+| `version-order` | Major versions are released in version order; an update after its major version and the updates before it. An update may follow a newer major version. | error |
 | `release-conflict` | No two releases of one product on the same day | error |
 | `history` | Milestones published before today (Europe/Berlin) are unchanged on `--base-ref`, and nothing new is dated in the past | error |
 | `product-name` | A product's name is the same as on `--base-ref`, unless the file confirms the rename with `renamed_from: <old name>` | error |
 | `same-day` | Two milestones of one product on the same day | warning |
 | `weekend` | A freeze or publication on a Saturday or Sunday | warning |
+
+The `repository` and `branch` fields are read but not checked yet.
 
 The `history` rule makes a skip after the freeze possible: the EAP isn't published yet, so its dates can still move. Once it's published, it's history. If the base ref has no `schedule/` directory yet, which is the case for the first import, the history and product-name checks are skipped with a note.
 
